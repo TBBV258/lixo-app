@@ -117,7 +117,7 @@
 
   /* ---------- Empresas ---------- */
   function vEmp() {
-    const rows = D.emp.map(e => `<tr><td style="min-width:200px"><div class="cn">${esc(e.nome)}</div><div class="sub">${esc(e.periodo || '')} · ${money(e.preco)} · ★ ${esc(e.avaliacao)}</div><div class="sub">Zonas: ${esc((e.zonas || []).join(', ') || '—')}</div>
+    const rows = D.emp.map(e => `<tr><td style="min-width:200px"><div class="cn">${esc(e.nome)}</div><div class="sub">${esc(e.periodo || '')} · ${money(e.preco)} · ★ ${esc(e.avaliacao)}</div><form class="row" data-form="comissao" data-e="${e.id}" style="margin:6px 0"><label class="sub" for="cm${e.id}">Comissão (%)</label><input id="cm${e.id}" name="pct" type="number" min="0" max="50" step="0.1" inputmode="decimal" value="${e.taxa == null ? '' : Math.round(Number(e.taxa) * 1000) / 10}" placeholder="${Math.round(Number(D.resumo.comissao_pct) * 1000) / 10} (padrão)" style="padding:6px 10px;width:110px"><button class="btn sm" type="submit">Guardar</button></form><div class="sub">Zonas: ${esc((e.zonas || []).join(', ') || '—')}</div>
       <div class="sub">${e.clientes} clientes · cobrado ${money(e.bruto)}</div></td>
       <td>${e.ativa ? '<span class="pill ok">Ativa</span>' : '<span class="pill bad">Suspensa</span>'}<div style="margin-top:8px"><button class="btn sm ${e.ativa ? 'danger' : 'pri'}" data-act="emp-ativa" data-e="${e.id}" data-v="${!e.ativa}">${e.ativa ? 'Suspender' : 'Ativar'}</button></div></td>
       <td style="min-width:230px">${(e.membros || []).map(m => `<div class="row" style="margin-bottom:4px"><span>${esc(m.email)}</span><button class="btn sm danger" data-act="rm-membro" data-id="${m.user_id}" data-e="${e.id}">Remover</button></div>`).join('') || '<span class="muted">Sem contas de acesso</span>'}
@@ -285,6 +285,11 @@
     const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault();
     const d = new FormData(f), id = Number(f.dataset.e);
     if (f.dataset.form === 'assoc') act('admin_associar_empresa', { p_email: d.get('email'), p_empresa: id }, 'Conta associada à empresa');
+    if (f.dataset.form === 'comissao') {
+      const v = String(d.get('pct')).trim().replace(',', '.'), n = v === '' ? null : Number(v);
+      if (n !== null && (!isFinite(n) || n < 0 || n > 50)) { toast('A comissão deve estar entre 0% e 50%'); return; }
+      act('admin_set_comissao', { p_empresa: id, p_pct: n === null ? null : n / 100 }, n === null ? 'Comissão da empresa: padrão' : 'Comissão atualizada', 'Aplicar esta comissão? As faturas ainda por pagar passam a usar a nova taxa; as já pagas não mudam.');
+    }
     if (f.dataset.form === 'conta') act('admin_adicionar_conta', { p_empresa: id, p_tipo: d.get('tipo'), p_numero: d.get('numero'), p_banco: d.get('banco') || null }, 'Conta de destino adicionada');
   });
   document.addEventListener('input', e => {

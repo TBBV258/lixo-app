@@ -46,3 +46,5 @@ As duas partilham `data.js`, `backend.js`, `app.js` e `styles.css`; o modo vem d
 - **Cliente**: "Reportar falha" (camião não passou / recolha incompleta / atraso) retém o repasse da fatura do mês; "Alertas" guarda preferências de WhatsApp/SMS (o envio real ainda não está ligado); código de recolha pessoal.
 - **Recolhedor**: "Confirmar recolha" valida o código do cliente, com foto opcional (bucket privado `provas`).
 - **SuperAdmin**: separador "Ocorrências" — Libertar repasse ou Reembolsar (a devolução do dinheiro é feita fora da app).
+
+- **Comissão por empresa**: editável no SuperAdmin (Empresas → Comissão %); vazio = taxa padrão (10%). Só as faturas por pagar assumem a nova taxa.

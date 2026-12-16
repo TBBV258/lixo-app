@@ -16,13 +16,13 @@ const Backend = (function () {
   async function loadCatalog() {
     const [z, e] = await Promise.all([
       sb.from('zonas').select('id,nome,lat,lng').order('nome'),
-      sb.from('empresas').select('id,nome,periodo,dias,preco,avaliacao,empresa_zonas(zona_id)').eq('ativa', true).order('preco')
+      sb.from('empresas').select('id,nome,periodo,dias,preco,avaliacao,comissao,empresa_zonas(zona_id)').eq('ativa', true).order('preco')
     ]);
     if (z.error) throw z.error; if (e.error) throw e.error;
     if (!z.data.length || !e.data.length) return; // base vazia: mantém dados locais
     ZONAS.length = 0; z.data.forEach(r => ZONAS.push(r));
     EMPRESAS.length = 0;
-    e.data.forEach(r => EMPRESAS.push({ id: r.id, nome: r.nome, periodo: r.periodo, dias: r.dias, preco: r.preco, avaliacao: Number(r.avaliacao), zonas: r.empresa_zonas.map(x => x.zona_id) }));
+    e.data.forEach(r => EMPRESAS.push({ id: r.id, nome: r.nome, periodo: r.periodo, dias: r.dias, preco: r.preco, avaliacao: Number(r.avaliacao), comissao: r.comissao == null ? null : Number(r.comissao), zonas: r.empresa_zonas.map(x => x.zona_id) }));
     B.catalog = true;
   }
 
@@ -130,7 +130,7 @@ const Backend = (function () {
     });
     const sum = k => paid.reduce((a, x) => a + x[k], 0);
     B.pro = {
-      empresa: { id: eid, nome: empresa.nome, dias: empresa.dias, periodo: empresa.periodo, preco: empresa.preco, avaliacao: Number(empresa.avaliacao) },
+      empresa: { id: eid, nome: empresa.nome, dias: empresa.dias, periodo: empresa.periodo, preco: empresa.preco, avaliacao: Number(empresa.avaliacao), comissao: empresa.comissao == null ? null : Number(empresa.comissao) },
       clientes, fin: { bruto: sum('valor'), comissao: sum('comissao'), repasse: sum('repasse'), pagos: paid.length },
       veiculos: (v.data || []).map(x => ({ id: x.id, placa: x.placa, tipo: x.tipo, capacidade: x.capacidade, status: x.estado })),
       rotas: (r.data || []).map(x => ({ id: x.id, nome: x.nome, zonas: x.zonas, dias: x.dias, hora: String(x.hora).slice(0, 5), placa: x.placa, ativa: x.ativa }))

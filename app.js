@@ -33,7 +33,8 @@
   const zonaById = id => ZONAS.find(z => z.id === id);
   const zonaNome = id => (zonaById(id) || {}).nome || '—';
   const empresaById = id => EMPRESAS.find(e => e.id === Number(id));
-  const split = valor => { const comissao = Math.round(valor * CONFIG.comissao); return { comissao, repasse: valor - comissao }; };
+  const pctDe = e => (e && e.comissao != null ? Number(e.comissao) : CONFIG.comissao);
+  const split = (valor, e) => { const comissao = Math.round(valor * pctDe(e)); return { comissao, repasse: valor - comissao }; };
   const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const mesRef = d => MESES[d.getMonth()] + ' ' + d.getFullYear();
   const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -234,7 +235,7 @@
         ${S.pedidos.length ? `<section class="stack"><h2 class="title">Pedidos de recolha extra</h2>${S.pedidos.slice(-3).reverse().map(p2 =>
           `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(p2.data)}</h3><p class="body muted">${esc(p2.nota || 'Recolha extra')}</p></div>${badge('Pedido enviado', 'warn')}</article>`).join('')}</section>` : ''}`;
     }
-    return { cls: 'app', html: clienteShell('inicio', main, dock({ act: 'pedido', icon: 'local_shipping', label: 'Solicitar Coleta' }, { act: 'avaliar', icon: 'star', label: 'Avaliar serviço' })) };
+    return { cls: 'app', html: clienteShell('inicio', main, dock({ act: 'pedido', icon: 'local_shipping', label: 'Solicitar Recolha' }, { act: 'avaliar', icon: 'star', label: 'Avaliar serviço' })) };
   }
 
   let sortBy = 'preco';
@@ -302,7 +303,7 @@
       if (!empresa) return viewClienteEmpresas();
       valor = empresa.preco;
     }
-    const { comissao, repasse } = split(valor);
+    const { comissao, repasse } = split(valor, empresa);
     const back = modo === 'fatura' ? '#/cliente/inicio' : '#/cliente/empresas';
     const M = (k, nome, sub, ic, off) => `<button type="button" class="method" data-act="metodo" data-v="${k}" aria-pressed="${pay.metodo === k}" ${off ? 'disabled style="opacity:.55;cursor:not-allowed"' : ''}>
       <div class="row gap-md"><div class="tile sm">${icon(ic)}</div><div class="stack-xs" style="text-align:left"><span class="title">${nome}</span><span class="body muted">${sub}</span></div></div>
@@ -315,7 +316,7 @@
           <div class="row"><div class="stack-xs"><span class="label-sm muted">Empresa selecionada</span><h2 class="title">${esc(empresa.nome)}</h2></div>${badge(empresa.dias.length === 6 ? 'Seg–Sáb' : empresa.dias.join(' · '))}</div>
           <div class="stack-sm divider">
             <div class="row"><span class="body muted">Repasse para ${esc(empresa.nome)}</span><span class="mono tnum">${money(repasse)}</span></div>
-            <div class="row"><span class="body muted">Comissão Recolixo (${Math.round(CONFIG.comissao * 100)}%)</span><span class="mono tnum">${money(comissao)}</span></div>
+            <div class="row"><span class="body muted">Comissão Recolixo (${Math.round(pctDe(empresa) * 1000) / 10}%)</span><span class="mono tnum">${money(comissao)}</span></div>
             <div class="row divider"><span class="title">Total a pagar no app</span><span class="h-lg c-primary tnum">${money(valor)}</span></div></div></section>
         <section class="stack" aria-label="Método de pagamento"><h2 class="title">Como prefere pagar?</h2>
           <div class="stack-sm">${M('mpesa', 'M-Pesa', 'Vodacom · Confirmação imediata', 'smartphone')}${M('emola', 'e-Mola', 'Movitel · Carteira móvel', 'account_balance_wallet')}${M('cartao', 'Cartão Bancário', 'Débito ou crédito', 'credit_card', true)}</div>
@@ -361,13 +362,13 @@
         f = S.faturas.find(x => String(x.id) === String(id));
         f.estado = 'paga'; f.metodo = nome; f.data = now.toISOString();
       } else {
-        const e = empresaById(id), s = split(e.preco);
+        const e = empresaById(id), s = split(e.preco, e);
         S.sub = { empresaId: e.id, desde: now.toISOString() };
         S.faturas = S.faturas.filter(x => x.estado !== 'pendente');
         f = { id: uid('f'), empresaId: e.id, ref: mesRef(now), valor: e.preco, comissao: s.comissao, repasse: s.repasse, estado: 'paga', metodo: nome, data: now.toISOString(), criada: Date.now() };
         S.faturas.push(f);
       }
-      const e2 = empresaById(f.empresaId), prox = new Date(now.getFullYear(), now.getMonth() + 1, 5), sp = split(e2.preco);
+      const e2 = empresaById(f.empresaId), prox = new Date(now.getFullYear(), now.getMonth() + 1, 5), sp = split(e2.preco, e2);
       if (!S.faturas.some(x => x.estado === 'pendente')) {
         S.faturas.push({ id: uid('f'), empresaId: e2.id, ref: mesRef(prox), valor: e2.preco, comissao: sp.comissao, repasse: sp.repasse, estado: 'pendente', vence: '05 ' + MESES[prox.getMonth()], criada: Date.now() + 1 });
       }
@@ -466,7 +467,7 @@
     if (Backend.pro) return Backend.pro.fin;
     const cs = proClientes().filter(c => c.pago);
     const bruto = cs.reduce((a, c) => a + c.valor, 0);
-    const com = cs.reduce((a, c) => a + split(c.valor).comissao, 0);
+    const com = cs.reduce((a, c) => a + split(c.valor, proEmpresa()).comissao, 0);
     return { bruto, comissao: com, repasse: bruto - com, pagos: cs.length };
   }
 
@@ -485,7 +486,7 @@
     const demoBanner = Backend.pro ? '' : `<div class="note">${icon('info')}<div class="stack-sm"><p class="label-sm">Dados de demonstração.${Backend.ready() ? ' Entre com a conta da sua empresa para ver clientes e repasses reais.' : ''}</p>${Backend.ready() ? '<button class="btn ghost" data-act="pro-login">Entrar com conta da empresa</button>' : ''}</div></div>`;
     const main = demoBanner + `<section class="stack"><div class="row"><h1 class="h-md">Resumo de hoje</h1><span class="label-sm muted">${[...new Set(cs.map(c => zonaNome(c.zona)))].slice(0, 2).join(' · ')}</span></div>
       <div class="grid2">${kpi('Condomínios', 'apartment', cs.length)}${kpi('Repasse líquido', 'account_balance_wallet', money(fin.repasse), 'c-secondary')}
-        ${kpi('Comissão App (' + Math.round(CONFIG.comissao * 100) + '%)', 'percent', money(fin.comissao))}${kpi('Avaliação', 'star', e.avaliacao.toFixed(1), 'c-tertiary')}</div></section>
+        ${kpi('Comissão App (' + Math.round(pctDe(e) * 1000) / 10 + '%)', 'percent', money(fin.comissao))}${kpi('Avaliação', 'star', e.avaliacao.toFixed(1), 'c-tertiary')}</div></section>
       <section class="card rowcard"><div class="stack-xs"><h2 class="title">Confirmar recolha</h2><p class="body muted">Peça o código ao cliente e tire uma foto dos contentores.</p></div><button class="btn" data-act="confirmar-recolha">${icon('task_alt')} Confirmar</button></section>
       <section class="stack"><div class="row"><h2 class="title">Recolhas agendadas</h2><span class="badge num">${Math.min(3, cs.length)}</span></div>
         <div class="stack-sm">${cs.slice(0, 3).map(c => `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(c.nome)}</h3><p class="body muted">${esc(c.endereco)} · ${c.dias.join(', ')}</p></div>${pStatus(c)}</article>`).join('')}</div></section>

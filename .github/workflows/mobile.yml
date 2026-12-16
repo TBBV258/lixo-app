@@ -34,3 +34,17 @@ jobs:
         with:
           name: Recolixo-${{ matrix.app }}-apk
           path: Recolixo-${{ matrix.app }}.apk
+  release:
+    needs: android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: apks, merge-multiple: true }
+      - name: Publicar no separador Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-$(date +%Y%m%d-%H%M)"
+          gh release create "$TAG" apks/*.apk --repo "$GITHUB_REPOSITORY" --title "Apps Android $TAG" --notes "APKs de teste (assinatura de depuração). Instalar no telemóvel: abrir o ficheiro e permitir instalação de fontes desconhecidas."

@@ -166,14 +166,15 @@
   /* ---------- Ocorrências e retenções ---------- */
   const MOT = { camiao_nao_passou: 'Camião não passou', incompleta: 'Recolha incompleta', atraso: 'Atraso superior a 4 horas' };
   function vOc() {
-    const o = D.oc || { itens: [], retidas: 0, total_retido: 0 }, abertas = o.itens.filter(i => i.estado === 'retido'), fechadas = o.itens.filter(i => i.estado !== 'retido');
+    const o = D.oc || { itens: [], retidas: 0, total_retido: 0 }, abertas = o.itens.filter(i => i.estado === 'retido' || i.estado === 'regularizado'), fechadas = o.itens.filter(i => i.estado !== 'retido' && i.estado !== 'regularizado');
     const card = i => `<div class="card" style="display:flex;flex-direction:column;gap:12px">
-      <div class="row" style="justify-content:space-between"><b class="mono">${esc(i.ref)}${i.zona ? ' · ' + esc(i.zona) : ''}</b><span class="pill ${i.estado === 'retido' ? 'warn' : i.estado === 'reembolsado' ? 'bad' : 'ok'}">${{ retido: 'Retido', libertado: 'Libertado', reembolsado: 'Reembolsado', registado: 'Só registo' }[i.estado]}</span></div>
+      <div class="row" style="justify-content:space-between"><b class="mono">${esc(i.ref)}${i.zona ? ' · ' + esc(i.zona) : ''}</b><span class="pill ${i.estado === 'retido' || i.estado === 'regularizado' ? 'warn' : i.estado === 'reembolsado' ? 'bad' : 'ok'}">${{ retido: i.prazo_excedido ? 'Prazo excedido' : 'Retido', regularizado: 'Regularizada pela empresa', libertado: 'Libertado', reembolsado: 'Reembolsado', registado: 'Só registo' }[i.estado]}</span></div>
       <div>${esc(i.cliente)} → <b>${esc(i.empresa)}</b></div>
       <div><span class="muted">Motivo:</span> ${esc(MOT[i.motivo] || i.motivo)} <span class="muted">(${dt(i.criada_em)})</span></div>
       ${i.detalhe ? `<div class="muted" style="font-style:italic">“${esc(i.detalhe)}”</div>` : ''}
-      <div class="mono">${money(i.valor_retido)} ${i.estado === 'retido' ? 'retidos' : ''}</div>
-      ${i.estado === 'retido' ? `<div class="row" style="gap:8px"><button class="btn danger" data-act="oc-res" data-id="${i.ord}" data-a="reembolsar">Reembolsar</button><button class="btn pri" data-act="oc-res" data-id="${i.ord}" data-a="libertar">Libertar repasse</button></div>` : ''}</div>`;
+      <div class="mono">${money(i.valor_retido)} ${i.estado === 'retido' || i.estado === 'regularizado' ? 'retidos' : ''}</div>
+      ${i.estado === 'retido' ? `<div class="muted">Prazo da empresa: ${dt(i.prazo_ate)}</div>` : ''}
+      ${i.estado === 'retido' || i.estado === 'regularizado' ? `<div class="row" style="gap:8px"><button class="btn danger" data-act="oc-res" data-id="${i.ord}" data-a="reembolsar">Reembolsar</button><button class="btn pri" data-act="oc-res" data-id="${i.ord}" data-a="libertar">Libertar repasse</button></div>` : ''}</div>`;
     return `<div class="row" style="justify-content:space-between;margin-bottom:16px"><h2 style="margin:0">Ocorrências e retenções</h2><div class="muted">Total retido: <b class="mono">${money(o.total_retido)}</b></div></div>
       <div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${abertas.map(card).join('') || '<p class="muted">Sem retenções ativas.</p>'}</div>
       ${fechadas.length ? `<h3 style="margin:28px 0 12px">Resolvidas e registadas</h3><div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${fechadas.map(card).join('')}</div>` : ''}

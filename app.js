@@ -203,10 +203,18 @@
     return DIAS_CURTOS[d.getDay()] + ' · ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
   const MOTIVOS = { camiao_nao_passou: 'Camião não passou', incompleta: 'Recolha incompleta', atraso: 'Atraso superior a 4 horas' };
+  const AUTO_MS = () => CONFIG.autoConfirmaDias * 864e5;
+  function recolhaConfirmada(r) { return !!r.conf || (Date.now() - new Date(r.em).getTime() >= AUTO_MS()); }
+  function recolhaEstado(r) {
+    if (r.conf) return '';
+    if (recolhaConfirmada(r)) return '<p class="label-sm muted">Confirmada automaticamente.</p>';
+    const dias = Math.max(1, Math.ceil((new Date(r.em).getTime() + AUTO_MS() - Date.now()) / 864e5));
+    return `<p class="label-sm muted">Confirma automaticamente em ${dias} ${dias === 1 ? 'dia' : 'dias'}.</p><div class="row" style="gap:var(--g-sm);justify-content:flex-start"><button class="btn sm" data-act="conf-recolha">Confirmar</button><button class="btn sm ghost" data-act="falha">Reportar falha</button></div>`;
+  }
   function ocorrenciaCard() {
     const o = S.ocorrencia; if (!o) return '';
-    const est = { retido: ['Em análise', 'warn'], registado: ['Registada', 'neutral'], libertado: ['Resolvida', ''], reembolsado: ['Reembolsada', ''] }[o.estado] || ['Registada', 'neutral'];
-    return `<section class="stack"><h2 class="title">Falha reportada</h2><article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(MOTIVOS[o.motivo] || 'Falha')}</h3><p class="body muted">${o.estado === 'retido' ? 'A equipa Recolixo está a analisar e o repasse à empresa está retido.' : 'Obrigado pelo aviso.'}</p></div>${badge(est[0], est[1])}</article></section>`;
+    const est = { retido: ['Em análise', 'warn'], regularizado: ['Regularizada pela empresa', 'warn'], registado: ['Registada', 'neutral'], libertado: ['Resolvida', ''], reembolsado: ['Reembolsada', ''] }[o.estado] || ['Registada', 'neutral'];
+    return `<section class="stack"><h2 class="title">Falha reportada</h2><article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(MOTIVOS[o.motivo] || 'Falha')}</h3><p class="body muted">${o.estado === 'retido' ? 'A empresa foi avisada e tem ' + CONFIG.prazoReagendarH + ' horas para reagendar a recolha. O repasse está retido.' : o.estado === 'regularizado' ? 'A empresa já recolheu. O Recolixo está a confirmar antes de libertar o repasse.' : 'Obrigado pelo aviso.'}</p></div>${badge(est[0], est[1])}</article></section>`;
   }
 
   function viewClienteInicio() {
@@ -227,7 +235,7 @@
         ${p ? `<section class="stack"><h2 class="title">Pagamento ao Recolixo</h2>${faturaCard(p)}</section>` : ''}
         ${ocorrenciaCard()}
         ${S.ultimaRecolha ? `<section class="stack"><h2 class="title">Última recolha</h2>
-          <article class="card rowcard"><div class="stack-xs"><h3 class="title tnum">${esc(fmtQuando(S.ultimaRecolha.em))}</h3><p class="body muted">Recolhida por ${esc(e.nome)}</p></div>${badge('Realizada')}</article></section>` : ''}
+          <article class="card rowcard"><div class="stack-xs"><h3 class="title tnum">${esc(fmtQuando(S.ultimaRecolha.em))}</h3><p class="body muted">Recolhida por ${esc(e.nome)}</p>${recolhaEstado(S.ultimaRecolha)}</div>${badge(recolhaConfirmada(S.ultimaRecolha) ? 'Confirmada' : 'Realizada')}</article></section>` : ''}
         <section class="stack"><h2 class="title">Próxima recolha</h2>
           <article class="card rowcard"><div class="stack-xs"><h3 class="title tnum">${esc(nextPickup(e.dias))}</h3><p class="body muted">${esc(e.periodo)} · ${esc(e.nome)}</p></div>${badge('Agendada', 'neutral')}</article></section>
         ${Backend.session && S.codigo ? `<section class="card rowcard"><div class="stack-xs"><span class="label-sm muted">O seu código de recolha</span><span class="mono" style="font-size:20px;letter-spacing:.12em">${esc(S.codigo)}</span><span class="label-sm muted">Mostre ao motorista para confirmar a recolha.</span></div></section>` : ''}
@@ -484,7 +492,8 @@
     const kpi = (l, ic, v, cls) => `<article class="card kpi"><div class="row"><span class="label-sm muted">${l}</span>${icon(ic, cls || 'c-primary')}</div><p class="h-lg tnum ${cls === 'c-secondary' ? 'c-secondary' : ''}" style="font-size:${String(v).length > 9 ? 20 : 24}px">${v}</p></article>`;
     const week = 'Lote semanal #' + Math.ceil((((new Date()) - new Date(new Date().getFullYear(), 0, 1)) / 864e5 + 1) / 7);
     const demoBanner = Backend.pro ? '' : `<div class="note">${icon('info')}<div class="stack-sm"><p class="label-sm">Dados de demonstração.${Backend.ready() ? ' Entre com a conta da sua empresa para ver clientes e repasses reais.' : ''}</p>${Backend.ready() ? '<button class="btn ghost" data-act="pro-login">Entrar com conta da empresa</button>' : ''}</div></div>`;
-    const main = demoBanner + `<section class="stack"><div class="row"><h1 class="h-md">Resumo de hoje</h1><span class="label-sm muted">${[...new Set(cs.map(c => zonaNome(c.zona)))].slice(0, 2).join(' · ')}</span></div>
+    const avisos = Backend.pro && Backend.pro.avisos && Backend.pro.avisos.length ? `<section class="stack"><h2 class="title">Falhas reportadas por clientes</h2>${Backend.pro.avisos.map(a => `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc((a.cliente && a.cliente.nome) || 'Cliente')}</h3><p class="body muted">${esc(MOTIVOS[a.motivo] || 'Falha')} · reagendar até ${esc(new Date(a.prazo).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</p></div>${badge('Reagendar', 'warn')}</article>`).join('')}<p class="label-sm muted">Recolha o quanto antes e confirme com o código do cliente. Enquanto isso o repasse deste cliente fica retido.</p></section>` : '';
+    const main = demoBanner + avisos + `<section class="stack"><div class="row"><h1 class="h-md">Resumo de hoje</h1><span class="label-sm muted">${[...new Set(cs.map(c => zonaNome(c.zona)))].slice(0, 2).join(' · ')}</span></div>
       <div class="grid2">${kpi('Condomínios', 'apartment', cs.length)}${kpi('Repasse líquido', 'account_balance_wallet', money(fin.repasse), 'c-secondary')}
         ${kpi('Comissão App (' + Math.round(pctDe(e) * 1000) / 10 + '%)', 'percent', money(fin.comissao))}${kpi('Avaliação', 'star', e.avaliacao.toFixed(1), 'c-tertiary')}</div></section>
       <section class="card rowcard"><div class="stack-xs"><h2 class="title">Confirmar recolha</h2><p class="body muted">Peça o código ao cliente e tire uma foto dos contentores.</p></div><button class="btn" data-act="confirmar-recolha">${icon('task_alt')} Confirmar</button></section>
@@ -609,6 +618,10 @@
           });
         });
     },
+    'conf-recolha'() {
+      const r = S.ultimaRecolha; if (!r || !Backend.session) return;
+      Backend.confirmarMinhaRecolha(r.id).then(() => { r.conf = new Date().toISOString(); save(); render(); toast('Recolha confirmada. Obrigado!'); }).catch(x => toast(x.message));
+    },
     falha() {
       if (!S.sub) { toast('Só pode reportar falhas depois de escolher uma empresa'); return; }
       if (!Backend.session) { toast('Entre com o seu telemóvel para reportar falhas'); return; }
@@ -618,7 +631,7 @@
         <form class="stack" data-form="falha"><fieldset class="stack-sm" style="border:0;padding:0;margin:0"><legend class="label-sm muted">O que aconteceu?</legend>
           ${Object.entries(MOTIVOS).map(([v, t], i) => `<label class="card rowcard" style="cursor:pointer"><span class="body">${t}</span><input type="radio" name="motivo" value="${v}" ${i === 0 ? 'checked' : ''}></label>`).join('')}</fieldset>
           <div class="field"><label for="f-d">Detalhes (opcional)</label><textarea class="input" id="f-d" name="detalhe" rows="3" maxlength="500" placeholder="Ex.: os contentores continuam cheios no portão"></textarea></div>
-          <div class="note">${icon('info')}<p class="label-sm">Ao enviar, o Recolixo retém o repasse de ${esc(e.nome)} deste mês até a recolha ser regularizada.</p></div>
+          <div class="note">${icon('info')}<p class="label-sm">Ao enviar, a empresa é avisada e tem ${CONFIG.prazoReagendarH} horas para reagendar a recolha. Entretanto, o Recolixo retém o repasse de ${esc(e.nome)} deste mês.</p></div>
           <p class="label-sm c-error" id="f-err" hidden></p><button class="btn" type="submit">Enviar e reter repasse</button></form>`);
     },
     alertas() {

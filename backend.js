@@ -57,11 +57,11 @@ const Backend = (function () {
     const [s, f, rc, oc] = await Promise.all([
       sb.from('subscricoes').select('empresa_id,desde').eq('cliente_id', uid).eq('estado', 'ativa').maybeSingle(),
       sb.from('faturas').select('*').eq('cliente_id', uid).neq('estado', 'cancelada').order('id'),
-      sb.from('recolhas').select('criada_em,empresa_id').eq('cliente_id', uid).order('id', { ascending: false }).limit(1),
-      sb.from('ocorrencias').select('id,estado,motivo,valor_retido,criada_em').eq('cliente_id', uid).order('id', { ascending: false }).limit(1)
+      sb.from('recolhas').select('id,criada_em,empresa_id,cliente_confirmou_em').eq('cliente_id', uid).order('id', { ascending: false }).limit(1),
+      sb.from('ocorrencias').select('id,estado,motivo,valor_retido,criada_em,prazo_ate').eq('cliente_id', uid).order('id', { ascending: false }).limit(1)
     ]);
     if (s.error) throw s.error; if (f.error) throw f.error;
-    S.ultimaRecolha = rc.data && rc.data[0] ? { em: rc.data[0].criada_em, empresaId: rc.data[0].empresa_id } : null;
+    S.ultimaRecolha = rc.data && rc.data[0] ? { id: rc.data[0].id, em: rc.data[0].criada_em, empresaId: rc.data[0].empresa_id, conf: rc.data[0].cliente_confirmou_em } : null;
     S.ocorrencia = oc.data && oc.data[0] ? oc.data[0] : null;
     S.sub = s.data ? { empresaId: s.data.empresa_id, desde: s.data.desde } : null;
     S.faturas = f.data.map(mapFatura);
@@ -94,6 +94,10 @@ const Backend = (function () {
     const r = await sb.from('avaliacoes').insert({ cliente_id: B.user.id, empresa_id: empresaId, estrelas });
     if (r.error) throw r.error;
   };
+  B.confirmarMinhaRecolha = async function (id) {
+    const r = await sb.rpc('cliente_confirmar_recolha', { p_id: id });
+    if (r.error) throw new Error(r.error.message);
+  };
   B.reportarFalha = async function (motivo, detalhe) {
     const r = await sb.rpc('reportar_falha', { p_motivo: motivo, p_detalhe: detalhe || null });
     if (r.error) throw new Error(r.error.message);
@@ -112,11 +116,12 @@ const Backend = (function () {
     const eid = m.data[0].empresa_id;
     const empresa = EMPRESAS.find(e => e.id === eid) || (await sb.from('empresas').select('*').eq('id', eid).maybeSingle()).data;
     if (!empresa) return;
-    const [f, s, v, r] = await Promise.all([
+    const [f, s, v, r, oc] = await Promise.all([
       sb.from('faturas').select('*').eq('empresa_id', eid),
       sb.from('subscricoes').select('cliente_id').eq('empresa_id', eid).eq('estado', 'ativa'),
       sb.from('veiculos').select('*').eq('empresa_id', eid).order('id'),
-      sb.from('rotas').select('*').eq('empresa_id', eid).order('id')
+      sb.from('rotas').select('*').eq('empresa_id', eid).order('id'),
+      sb.from('ocorrencias').select('id,cliente_id,motivo,detalhe,prazo_ate,estado').eq('empresa_id', eid).eq('estado', 'retido').order('id', { ascending: false })
     ]);
     if (f.error) throw f.error; if (s.error) throw s.error;
     const ids = s.data.map(x => x.cliente_id);
@@ -132,6 +137,7 @@ const Backend = (function () {
     B.pro = {
       empresa: { id: eid, nome: empresa.nome, dias: empresa.dias, periodo: empresa.periodo, preco: empresa.preco, avaliacao: Number(empresa.avaliacao), comissao: empresa.comissao == null ? null : Number(empresa.comissao) },
       clientes, fin: { bruto: sum('valor'), comissao: sum('comissao'), repasse: sum('repasse'), pagos: paid.length },
+      avisos: (oc.data || []).map(x => ({ id: x.id, cliente: (pf.data || []).find(p => p.id === x.cliente_id), motivo: x.motivo, prazo: x.prazo_ate })),
       veiculos: (v.data || []).map(x => ({ id: x.id, placa: x.placa, tipo: x.tipo, capacidade: x.capacidade, status: x.estado })),
       rotas: (r.data || []).map(x => ({ id: x.id, nome: x.nome, zonas: x.zonas, dias: x.dias, hora: String(x.hora).slice(0, 5), placa: x.placa, ativa: x.ativa }))
     };

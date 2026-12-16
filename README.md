@@ -48,3 +48,5 @@ As duas partilham `data.js`, `backend.js`, `app.js` e `styles.css`; o modo vem d
 - **SuperAdmin**: separador "Ocorrências" — Libertar repasse ou Reembolsar (a devolução do dinheiro é feita fora da app).
 
 - **Comissão por empresa**: editável no SuperAdmin (Empresas → Comissão %); vazio = taxa padrão (10%). Só as faturas por pagar assumem a nova taxa.
+
+- **Prazos**: a empresa tem 48 h para reagendar após uma falha (aviso no painel do recolhedor); a recolha confirma-se sozinha ao fim de 3 dias se o cliente não confirmar nem reportar falha. Valores em `app_config` (`prazo_reagendar_h`, `auto_confirma_dias`) e em `data.js`.

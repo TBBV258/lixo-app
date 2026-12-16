@@ -2,6 +2,8 @@
 const CONFIG = {
   appName: 'Recolixo',
   cidade: 'Maputo',
+  prazoReagendarH: 48, // horas que a empresa tem para regularizar uma falha (igual a app_config.prazo_reagendar_h)
+  autoConfirmaDias: 3, // dias até a recolha se confirmar sozinha (igual a app_config.auto_confirma_dias)
   comissao: 0.10, // comissão do Recolixo sobre cada pagamento
   moeda: 'MZN',
   smsObrigatorio: false, // passe a true quando o fornecedor de SMS estiver configurado no Supabase: remove o 'continuar sem código'

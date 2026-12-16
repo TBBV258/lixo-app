@@ -50,3 +50,8 @@ As duas partilham `data.js`, `backend.js`, `app.js` e `styles.css`; o modo vem d
 - **Comissão por empresa**: editável no SuperAdmin (Empresas → Comissão %); vazio = taxa padrão (10%). Só as faturas por pagar assumem a nova taxa.
 
 - **Prazos**: a empresa tem 48 h para reagendar após uma falha (aviso no painel do recolhedor); a recolha confirma-se sozinha ao fim de 3 dias se o cliente não confirmar nem reportar falha. Valores em `app_config` (`prazo_reagendar_h`, `auto_confirma_dias`) e em `data.js`.
+
+## Segurança (base de dados)
+- RLS em todas as tabelas **e** privilégios mínimos por tabela/coluna (anon/authenticated só têm o que a app usa). O código de recolha do cliente só se lê com `meu_codigo()`; ninguém edita `suspenso` nem `codigo`.
+- Tudo o que mexe em dinheiro, repasses e retenções passa por funções `SECURITY DEFINER` com verificação (`_exige_admin`, membro da empresa ou dono da conta).
+- Pendente antes de clientes reais: CAPTCHA nas contas anónimas, proteção contra palavras-passe vazadas e SMS/palavra-passe em vez de login anónimo.

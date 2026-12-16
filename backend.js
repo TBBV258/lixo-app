@@ -45,11 +45,12 @@ const Backend = (function () {
   B.hydrate = async function () {
     if (!B.session || (B.user && !B.user.is_anonymous && B.pro)) return;
     const S = getS(), uid = B.user.id;
-    let p = await sb.from('perfis').select('*').eq('id', uid).maybeSingle();
+    const COLS = 'id,nome,telefone,endereco,zona_id,lat,lng,origem,suspenso,brochura,aviso_whatsapp,aviso_sms';
+    let p = await sb.from('perfis').select(COLS).eq('id', uid).maybeSingle();
     if (p.error) throw p.error;
-    if (!p.data && S.zona) { await B.saveProfile(); p = await sb.from('perfis').select('*').eq('id', uid).maybeSingle(); }
+    if (!p.data && S.zona) { await B.saveProfile(); p = await sb.from('perfis').select(COLS).eq('id', uid).maybeSingle(); }
     if (p.data) {
-      S.codigo = p.data.codigo || ''; S.avisoWhats = p.data.aviso_whatsapp !== false; S.avisoSms = p.data.aviso_sms !== false;
+      { const c = await sb.rpc('meu_codigo'); S.codigo = c.data || ''; } S.avisoWhats = p.data.aviso_whatsapp !== false; S.avisoSms = p.data.aviso_sms !== false;
       S.nome = p.data.nome; S.telefone = p.data.telefone; S.endereco = p.data.endereco;
       S.zona = p.data.zona_id || S.zona; S.origem = p.data.origem || S.origem;
       if (p.data.lat != null) S.latlng = [p.data.lat, p.data.lng];

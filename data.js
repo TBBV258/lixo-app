@@ -1,163 +1,47 @@
-// Dados simulados para LixoApp
-const provedores = [
-  {
-    id: 1,
-    nome: 'EcoLixo',
-    telefone: '11999999999',
-    email: 'contato@ecolixo.com',
-    localizacao: 'Centro',
-    clientes: [1, 2],
-    veiculos: [
-      { id: 1, placa: 'ABC1234', tipo: 'Caminhão', capacidade: '5 ton', status: 'ativo' },
-      { id: 2, placa: 'DEF5678', tipo: 'Van', capacidade: '2 ton', status: 'manutenção' }
-    ],
-    rotas: [
-      { id: 1, nome: 'Rota Centro', clientes: [1, 2], horario: '08:00', status: 'ativa' },
-      { id: 2, nome: 'Rota Sul', clientes: [3], horario: '10:00', status: 'ativa' }
-    ],
-    avaliacao: 4.5,
-    totalColetas: 1250
-  },
-  {
-    id: 2,
-    nome: 'LimpaFácil',
-    telefone: '11888888888',
-    email: 'contato@limpafacil.com',
-    localizacao: 'Zona Sul',
-    clientes: [3],
-    veiculos: [
-      { id: 3, placa: 'GHI9012', tipo: 'Caminhão', capacidade: '3 ton', status: 'ativo' }
-    ],
-    rotas: [
-      { id: 3, nome: 'Rota Sul', clientes: [3], horario: '09:00', status: 'ativa' }
-    ],
-    avaliacao: 4.2,
-    totalColetas: 850
-  }
+// Recolixo — dados de demonstração (substituir por API/Supabase em produção)
+const CONFIG = {
+  appName: 'Recolixo',
+  cidade: 'Maputo',
+  comissao: 0.10, // comissão do Recolixo sobre cada pagamento
+  moeda: 'MZN',
+  providerId: 1   // empresa usada na vista "Empresa de Recolha" (demo)
+};
+
+// Coordenadas aproximadas dos centros das zonas (demo)
+const ZONAS = [
+  { id: 'polana',        nome: 'Polana Cimento', lat: -25.9600, lng: 32.5900 },
+  { id: 'sommerschield', nome: 'Sommerschield',  lat: -25.9500, lng: 32.6000 },
+  { id: 'baixa',         nome: 'Baixa',          lat: -25.9680, lng: 32.5730 },
+  { id: 'costa-do-sol',  nome: 'Costa do Sol',   lat: -25.9190, lng: 32.6350 },
+  { id: 'matola',        nome: 'Matola',         lat: -25.9620, lng: 32.4590 }
 ];
 
-const clientes = [
-  {
-    id: 1,
-    nome: 'João Silva',
-    telefone: '11911111111',
-    email: 'joao.silva@email.com',
-    localizacao: 'Centro',
-    endereco: 'Rua das Flores, 123',
-    status: 'ativo',
-    provedorId: 1,
-    tipoResiduo: ['orgânico', 'reciclável'],
-    frequencia: 'semanal',
-    volume: '100L',
-    pagamentos: [
-      { mes: '2024-05', valor: 150.00, status: 'pago', dataPagamento: '2024-05-01' },
-      { mes: '2024-06', valor: 150.00, status: 'pendente', dataVencimento: '2024-06-01' }
-    ],
-    historicoColetas: [
-      { data: '2024-05-15', status: 'realizada', observacao: 'Coleta normal' },
-      { data: '2024-05-22', status: 'realizada', observacao: 'Volume acima do normal' }
-    ]
-  },
-  {
-    id: 2,
-    nome: 'Maria Souza',
-    telefone: '11922222222',
-    email: 'maria.souza@email.com',
-    localizacao: 'Centro',
-    endereco: 'Av. Principal, 456',
-    status: 'inativo',
-    provedorId: 1,
-    tipoResiduo: ['reciclável'],
-    frequencia: 'quinzenal',
-    volume: '50L',
-    pagamentos: [
-      { mes: '2024-05', valor: 100.00, status: 'pago', dataPagamento: '2024-05-02' },
-      { mes: '2024-06', valor: 100.00, status: 'pago', dataPagamento: '2024-06-01' }
-    ],
-    historicoColetas: [
-      { data: '2024-05-10', status: 'realizada', observacao: 'Coleta normal' },
-      { data: '2024-05-24', status: 'realizada', observacao: 'Coleta normal' }
-    ]
-  },
-  {
-    id: 3,
-    nome: 'Carlos Lima',
-    telefone: '11933333333',
-    email: 'carlos.lima@email.com',
-    localizacao: 'Zona Sul',
-    endereco: 'Rua dos Pinheiros, 789',
-    status: 'ativo',
-    provedorId: 2,
-    tipoResiduo: ['orgânico', 'reciclável', 'perigoso'],
-    frequencia: 'semanal',
-    volume: '200L',
-    pagamentos: [
-      { mes: '2024-05', valor: 200.00, status: 'pago', dataPagamento: '2024-05-03' },
-      { mes: '2024-06', valor: 200.00, status: 'pendente', dataVencimento: '2024-06-03' }
-    ],
-    historicoColetas: [
-      { data: '2024-05-12', status: 'realizada', observacao: 'Coleta normal' },
-      { data: '2024-05-19', status: 'realizada', observacao: 'Coleta normal' }
-    ]
-  }
+const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+const EMPRESAS = [
+  { id: 1, nome: 'EcoLixo Maputo',        zonas: ['polana', 'sommerschield', 'baixa'],                 dias: ['Seg', 'Qua', 'Sex'],               periodo: 'Manhã', preco: 850,  avaliacao: 4.8 },
+  { id: 2, nome: 'LimpaFácil Moçambique', zonas: ['polana', 'sommerschield', 'baixa', 'costa-do-sol'], dias: ['Ter', 'Qui', 'Sáb'],               periodo: 'Tarde', preco: 1100, avaliacao: 4.6 },
+  { id: 3, nome: 'VerdeMar Recolha',      zonas: ['polana', 'sommerschield', 'costa-do-sol', 'matola'], dias: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], periodo: 'Manhã', preco: 1450, avaliacao: 4.9 },
+  { id: 4, nome: 'MatolaClean',           zonas: ['matola'],                                           dias: ['Ter', 'Sex'],                      periodo: 'Manhã', preco: 700,  avaliacao: 4.4 }
 ];
 
-// Funções de busca
-function getProvedorById(id) {
-  return provedores.find(p => p.id === id);
-}
+// Clientes (condomínios/empresas) já servidos pela empresa de demo (id 1)
+const CLIENTES_DEMO = [
+  { id: 'd1', nome: 'Condomínio Polana Plaza',   endereco: 'Av. Julius Nyerere',   zona: 'polana',        dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true },
+  { id: 'd2', nome: 'Residência Sommerschield',  endereco: 'Rua Kenneth Kaunda',   zona: 'sommerschield', dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true },
+  { id: 'd3', nome: 'Edifício Baixa Centro',     endereco: 'Av. 25 de Setembro',   zona: 'baixa',         dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true },
+  { id: 'd4', nome: 'Condomínio Mar Azul',       endereco: 'Av. Marginal',         zona: 'polana',        dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: false },
+  { id: 'd5', nome: 'Loja Central Comercial',    endereco: 'Rua da Sé',            zona: 'baixa',         dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true },
+  { id: 'd6', nome: 'Residencial Jardim',        endereco: 'Rua Pereira do Lago',  zona: 'sommerschield', dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true }
+];
 
-function getClienteById(id) {
-  return clientes.find(c => c.id === id);
-}
+const VEICULOS_DEMO = [
+  { id: 'v1', placa: 'MPM-428-MC', tipo: 'Camião',  capacidade: '5 ton', status: 'ativo' },
+  { id: 'v2', placa: 'MMP-117-MC', tipo: 'Carrinha', capacidade: '2 ton', status: 'manutenção' },
+  { id: 'v3', placa: 'AFN-902-MP', tipo: 'Camião',  capacidade: '3 ton', status: 'ativo' }
+];
 
-function getClientesByProvedor(provedorId) {
-  return clientes.filter(c => c.provedorId === provedorId);
-}
-
-function getProvedorByCliente(clienteId) {
-  const cliente = getClienteById(clienteId);
-  return cliente ? getProvedorById(cliente.provedorId) : null;
-}
-
-// Funções de estatísticas
-function getEstatisticasProvedor(provedorId) {
-  const provedor = getProvedorById(provedorId);
-  const clientesProvedor = getClientesByProvedor(provedorId);
-  
-  return {
-    totalClientes: clientesProvedor.length,
-    clientesAtivos: clientesProvedor.filter(c => c.status === 'ativo').length,
-    totalReceita: clientesProvedor.reduce((acc, c) => {
-      return acc + c.pagamentos.reduce((sum, p) => sum + (p.status === 'pago' ? p.valor : 0), 0);
-    }, 0),
-    mediaAvaliacao: provedor.avaliacao,
-    totalColetas: provedor.totalColetas
-  };
-}
-
-function getEstatisticasCliente(clienteId) {
-  const cliente = getClienteById(clienteId);
-  const provedor = getProvedorByCliente(clienteId);
-  
-  return {
-    status: cliente.status,
-    tipoResiduo: cliente.tipoResiduo,
-    frequencia: cliente.frequencia,
-    volume: cliente.volume,
-    provedor: provedor ? {
-      nome: provedor.nome,
-      avaliacao: provedor.avaliacao
-    } : null,
-    ultimaColeta: cliente.historicoColetas[cliente.historicoColetas.length - 1],
-    proximoPagamento: cliente.pagamentos.find(p => p.status === 'pendente')
-  };
-}
-
-// Exportar funções
-window.getProvedorById = getProvedorById;
-window.getClienteById = getClienteById;
-window.getClientesByProvedor = getClientesByProvedor;
-window.getProvedorByCliente = getProvedorByCliente;
-window.getEstatisticasProvedor = getEstatisticasProvedor;
-window.getEstatisticasCliente = getEstatisticasCliente; 
+const ROTAS_DEMO = [
+  { id: 'r1', nome: 'Rota Polana & Sommerschield', zonas: ['polana', 'sommerschield'], dias: ['Seg', 'Qua', 'Sex'], hora: '07:30', placa: 'MPM-428-MC', ativa: true },
+  { id: 'r2', nome: 'Rota Baixa Comercial',        zonas: ['baixa'],                   dias: ['Ter', 'Qui', 'Sáb'], hora: '09:00', placa: 'AFN-902-MP', ativa: true }
+];

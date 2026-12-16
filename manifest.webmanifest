@@ -1,0 +1,11 @@
+{
+  "name": "Recolixo",
+  "short_name": "Recolixo",
+  "description": "Recolha de lixo simples na sua zona",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FBF8FF",
+  "theme_color": "#00288E",
+  "lang": "pt",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

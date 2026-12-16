@@ -1,0 +1,162 @@
+/* Recolixo — ligação ao Supabase. Se falhar (sem rede, sem config), a app continua em modo local de demonstração. */
+const Backend = (function () {
+  'use strict';
+  const URL = 'https://eiqrxtbqrfzxoqanqanv.supabase.co';
+  const KEY = 'sb_publishable_C15kRoXZiqTyXW1q9tW0Kg_WJLNjoTV'; // chave pública (segura no cliente; a proteção está nas políticas RLS)
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const METODO = { mpesa: 'M-Pesa', emola: 'e-Mola' };
+
+  let sb = null, getS = () => ({}), persist = () => {};
+  const B = { catalog: false, session: false, user: null, pro: null, error: null };
+
+  const refLabel = r => { const p = String(r).split('-'); return MESES[Number(p[1]) - 1] + ' ' + p[0]; };
+  const venceLabel = d => d ? d.slice(8, 10) + ' ' + MESES[Number(d.slice(5, 7)) - 1] : '';
+  const nowRef = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+
+  async function loadCatalog() {
+    const [z, e] = await Promise.all([
+      sb.from('zonas').select('id,nome,lat,lng').order('nome'),
+      sb.from('empresas').select('id,nome,periodo,dias,preco,avaliacao,empresa_zonas(zona_id)').eq('ativa', true).order('preco')
+    ]);
+    if (z.error) throw z.error; if (e.error) throw e.error;
+    if (!z.data.length || !e.data.length) return; // base vazia: mantém dados locais
+    ZONAS.length = 0; z.data.forEach(r => ZONAS.push(r));
+    EMPRESAS.length = 0;
+    e.data.forEach(r => EMPRESAS.push({ id: r.id, nome: r.nome, periodo: r.periodo, dias: r.dias, preco: r.preco, avaliacao: Number(r.avaliacao), zonas: r.empresa_zonas.map(x => x.zona_id) }));
+    B.catalog = true;
+  }
+
+  async function ensureSession() {
+    let { data: { session } } = await sb.auth.getSession();
+    if (!session) {
+      const r = await sb.auth.signInAnonymously(); // requer "Anonymous sign-ins" ativo no Supabase Auth
+      if (r.error) throw r.error;
+      session = r.data.session;
+    }
+    B.user = session.user; B.session = true;
+  }
+
+  function mapFatura(f) {
+    return { id: f.id, empresaId: f.empresa_id, ref: refLabel(f.ref), valor: f.valor, comissao: f.comissao, repasse: f.repasse,
+      estado: f.estado, metodo: METODO[f.metodo] || '', data: f.pago_em, vence: venceLabel(f.vence), criada: new Date(f.criada_em).getTime() };
+  }
+
+  // Cliente: o servidor é a fonte de verdade
+  B.hydrate = async function () {
+    if (!B.session || (B.user && !B.user.is_anonymous && B.pro)) return;
+    const S = getS(), uid = B.user.id;
+    const p = await sb.from('perfis').select('*').eq('id', uid).maybeSingle();
+    if (p.error) throw p.error;
+    if (p.data) {
+      S.nome = p.data.nome; S.telefone = p.data.telefone; S.endereco = p.data.endereco;
+      S.zona = p.data.zona_id || S.zona; S.origem = p.data.origem || S.origem;
+      if (p.data.lat != null) S.latlng = [p.data.lat, p.data.lng];
+    } else if (S.zona) { await B.saveProfile(); }
+    const [s, f] = await Promise.all([
+      sb.from('subscricoes').select('empresa_id,desde').eq('cliente_id', uid).eq('estado', 'ativa').maybeSingle(),
+      sb.from('faturas').select('*').eq('cliente_id', uid).neq('estado', 'cancelada').order('id')
+    ]);
+    if (s.error) throw s.error; if (f.error) throw f.error;
+    S.sub = s.data ? { empresaId: s.data.empresa_id, desde: s.data.desde } : null;
+    S.faturas = f.data.map(mapFatura);
+    persist();
+  };
+
+  B.saveProfile = async function () {
+    if (!B.session) return;
+    const S = getS();
+    const row = { id: B.user.id, nome: S.nome || '', telefone: S.telefone || '', endereco: S.endereco || '', zona_id: S.zona || null,
+      lat: S.latlng ? S.latlng[0] : null, lng: S.latlng ? S.latlng[1] : null, origem: S.origem || null, atualizado_em: new Date().toISOString() };
+    const r = await sb.from('perfis').upsert(row);
+    if (r.error) throw r.error;
+  };
+
+  B.pay = async function (modo, id, metodo, tel) {
+    await B.saveProfile();
+    const r = modo === 'fatura'
+      ? await sb.rpc('pagar_fatura', { p_fatura_id: Number(id), p_metodo: metodo, p_telefone: tel })
+      : await sb.rpc('subscrever', { p_empresa_id: Number(id), p_metodo: metodo, p_telefone: tel });
+    if (r.error) throw new Error(r.error.message);
+    return r.data;
+  };
+
+  B.pedido = async function (empresaId, nota) {
+    const r = await sb.from('pedidos_recolha').insert({ cliente_id: B.user.id, empresa_id: empresaId, nota });
+    if (r.error) throw r.error;
+  };
+  B.avaliar = async function (empresaId, estrelas) {
+    const r = await sb.from('avaliacoes').insert({ cliente_id: B.user.id, empresa_id: empresaId, estrelas });
+    if (r.error) throw r.error;
+  };
+  B.qr = async function (zona) { if (sb) { await sb.from('qr_leituras').insert({ zona_id: zona }); } };
+
+  // Empresa de recolha
+  B.loadPro = async function () {
+    B.pro = null;
+    if (!B.session || !B.user || B.user.is_anonymous) return;
+    const m = await sb.from('empresa_membros').select('empresa_id').eq('user_id', B.user.id);
+    if (m.error || !m.data.length) return;
+    const eid = m.data[0].empresa_id;
+    const empresa = EMPRESAS.find(e => e.id === eid) || (await sb.from('empresas').select('*').eq('id', eid).maybeSingle()).data;
+    if (!empresa) return;
+    const [f, s, v, r] = await Promise.all([
+      sb.from('faturas').select('*').eq('empresa_id', eid),
+      sb.from('subscricoes').select('cliente_id').eq('empresa_id', eid).eq('estado', 'ativa'),
+      sb.from('veiculos').select('*').eq('empresa_id', eid).order('id'),
+      sb.from('rotas').select('*').eq('empresa_id', eid).order('id')
+    ]);
+    if (f.error) throw f.error; if (s.error) throw s.error;
+    const ids = s.data.map(x => x.cliente_id);
+    const pf = ids.length ? await sb.from('perfis').select('id,nome,endereco,zona_id').in('id', ids) : { data: [] };
+    const hoje = nowRef();
+    const paid = f.data.filter(x => x.estado === 'paga');
+    const clientes = ids.map(id => {
+      const p = (pf.data || []).find(x => x.id === id) || {};
+      return { id, nome: p.nome || 'Cliente Recolixo', endereco: p.endereco || 'Sem morada', zona: p.zona_id || '', dias: empresa.dias, valor: empresa.preco,
+        pago: f.data.some(x => x.cliente_id === id && x.estado === 'paga' && x.ref === hoje) };
+    });
+    const sum = k => paid.reduce((a, x) => a + x[k], 0);
+    B.pro = {
+      empresa: { id: eid, nome: empresa.nome, dias: empresa.dias, periodo: empresa.periodo, preco: empresa.preco, avaliacao: Number(empresa.avaliacao) },
+      clientes, fin: { bruto: sum('valor'), comissao: sum('comissao'), repasse: sum('repasse'), pagos: paid.length },
+      veiculos: (v.data || []).map(x => ({ id: x.id, placa: x.placa, tipo: x.tipo, capacidade: x.capacidade, status: x.estado })),
+      rotas: (r.data || []).map(x => ({ id: x.id, nome: x.nome, zonas: x.zonas, dias: x.dias, hora: String(x.hora).slice(0, 5), placa: x.placa, ativa: x.ativa }))
+    };
+  };
+
+  B.proLogin = async function (email, password) {
+    const r = await sb.auth.signInWithPassword({ email, password });
+    if (r.error) throw new Error('Email ou palavra-passe incorretos');
+    B.user = r.data.user;
+    await B.loadPro();
+    if (!B.pro) { await B.proLogout(); throw new Error('Esta conta não está associada a nenhuma empresa de recolha'); }
+  };
+  B.proLogout = async function () {
+    B.pro = null;
+    await sb.auth.signOut();
+    B.session = false;
+    try { await ensureSession(); await B.hydrate(); } catch (e) { /* offline */ }
+  };
+  B.addVeiculo = async function (v) {
+    const r = await sb.from('veiculos').insert({ empresa_id: B.pro.empresa.id, placa: v.placa, tipo: v.tipo, capacidade: v.capacidade });
+    if (r.error) throw r.error; await B.loadPro();
+  };
+  B.addRota = async function (v) {
+    const r = await sb.from('rotas').insert({ empresa_id: B.pro.empresa.id, nome: v.nome, zonas: v.zonas, dias: v.dias, hora: v.hora, placa: v.placa || null });
+    if (r.error) throw r.error; await B.loadPro();
+  };
+
+  B.init = async function (stateGetter, save) {
+    getS = stateGetter; persist = save;
+    try {
+      if (!window.supabase) throw new Error('supabase-js não carregou');
+      sb = window.supabase.createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+      await loadCatalog();
+      try { await ensureSession(); await B.hydrate(); await B.loadPro(); }
+      catch (e) { B.error = e; } // catálogo online, mas sem sessão (ex.: logins anónimos desativados)
+      return true;
+    } catch (e) { B.error = e; return false; }
+  };
+  B.ready = () => !!sb;
+  return B;
+})();

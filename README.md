@@ -1,0 +1,23 @@
+# Recolixo
+
+App de recolha de lixo para Maputo: o cliente marca a localização (ou chega por QR code), vê as empresas da zona com preços e dias, e paga no app. O Recolixo retém a comissão (10%) e repassa o resto à empresa de recolha.
+
+## UI (Civic Ops)
+Redesenho baseado no export do Stitch (`lixoapp_design_system.md`): tokens de cor claro/escuro, Outfit + Hanken Grotesk + Spline Sans Mono, navegação em pílulas (sem hambúrguer), dock flutuante de ação, cartões com bordas `outline-variant`.
+
+## Ecrãs
+- **Entrada**: escolha de perfil (Empresa de Recolha / Cliente)
+- **Cliente**: Início · Empresas (mapa/GPS/zona + preços) · Faturas · Perfil · Checkout (M-Pesa / e-Mola, repasse + comissão)
+- **Empresa**: Dashboard (KPIs, repasses) · Clientes · Rotas · Veículos
+
+## QR codes
+Cada brochura pode apontar para uma zona: `https://kceryeus.github.io/lixo-app/?zona=polana`
+Zonas: `polana`, `sommerschield`, `baixa`, `costa-do-sol`, `matola` (ver `data.js`).
+
+## Correr
+Sem build: abrir `index.html` ou `python3 -m http.server`. Estado guardado em `localStorage` (chave `recolixo.v1`).
+
+## Estado atual / por ligar
+- Pagamentos **simulados** (nenhum valor é cobrado). Falta integrar M-Pesa/e-Mola e cartão no backend.
+- Dados (empresas, clientes, veículos, zonas) são de demonstração em `data.js`.
+- Para App Store / Play Store: embrulhar com Capacitor e embarcar as fontes localmente.

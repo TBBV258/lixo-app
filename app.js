@@ -1,0 +1,634 @@
+/* Recolixo — app (JS puro, sem build). Rotas por hash, estado em localStorage. */
+(function () {
+  'use strict';
+
+  /* ============ Estado ============ */
+  const KEY = 'recolixo.v1';
+  const DEFAULT_STATE = {
+    nome: '', telefone: '', endereco: '', zona: null, latlng: null, origem: null,
+    sub: null, faturas: [], pedidos: [], avaliacao: null,
+    clientesExtra: [], veiculosExtra: [], rotasExtra: []
+  };
+  let S = load();
+  function load() {
+    try { return Object.assign({}, DEFAULT_STATE, JSON.parse(localStorage.getItem(KEY) || '{}')); }
+    catch (e) { return Object.assign({}, DEFAULT_STATE); }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* modo privado */ } }
+
+  // Chegada por QR code: index.html?zona=polana
+  (function fromQR() {
+    try {
+      const z = new URLSearchParams(location.search).get('zona');
+      if (z && ZONAS.some(x => x.id === z)) { S.zona = z; S.origem = 'QR'; save(); }
+    } catch (e) { /* ignora */ }
+  })();
+
+  /* ============ Utilitários ============ */
+  const sync = p => { if (p && p.catch) p.catch(e => console.warn('sync:', e && e.message)); };
+  const $app = document.getElementById('app');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' ' + CONFIG.moeda;
+  const zonaById = id => ZONAS.find(z => z.id === id);
+  const zonaNome = id => (zonaById(id) || {}).nome || '—';
+  const empresaById = id => EMPRESAS.find(e => e.id === Number(id));
+  const split = valor => { const comissao = Math.round(valor * CONFIG.comissao); return { comissao, repasse: valor - comissao }; };
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const mesRef = d => MESES[d.getMonth()] + ' ' + d.getFullYear();
+  const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const icon = (n, cls) => `<span class="material-symbols-outlined ${cls || ''}" aria-hidden="true">${n}</span>`;
+
+  function nextPickup(dias) {
+    const now = new Date();
+    for (let i = 0; i < 8; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      const idx = d.getDay() - 1; // 0=Seg ... 5=Sáb ; domingo = -1
+      if (idx >= 0 && dias.includes(DIAS[idx])) {
+        return (i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : DIAS[idx]) + ' · ' + d.getDate() + ' ' + MESES[d.getMonth()];
+      }
+    }
+    return '—';
+  }
+
+  function distKm(lat1, lng1, lat2, lng2) {
+    const R = 6371, rad = x => x * Math.PI / 180;
+    const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+  function zonaMaisPerto(lat, lng) {
+    let best = null, bd = Infinity;
+    ZONAS.forEach(z => { const d = distKm(lat, lng, z.lat, z.lng); if (d < bd) { bd = d; best = z; } });
+    return bd <= 6 ? best : null; // fora de 6 km = sem cobertura
+  }
+
+  function toast(msg) {
+    document.querySelectorAll('.toast').forEach(t => t.remove());
+    const t = document.createElement('div');
+    t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3200);
+  }
+
+  /* ============ Folhas (bottom sheets) ============ */
+  let sheetEl = null;
+  function openSheet(html, onMount) {
+    closeSheet();
+    sheetEl = document.createElement('div');
+    sheetEl.className = 'scrim';
+    sheetEl.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grabber"></div>${html}</div>`;
+    sheetEl.addEventListener('click', e => { if (e.target === sheetEl) closeSheet(); });
+    document.body.appendChild(sheetEl);
+    const first = sheetEl.querySelector('input,select,textarea');
+    if (first && !matchMedia('(pointer:coarse)').matches) first.focus();
+    if (onMount) onMount(sheetEl);
+  }
+  function closeSheet() {
+    if (sheetEl) { sheetEl.remove(); sheetEl = null; }
+    if (leafletMap) { try { leafletMap.remove(); } catch (e) { /* ok */ } leafletMap = null; }
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+  /* ============ Componentes ============ */
+  const badge = (txt, kind) => `<span class="badge ${kind || ''}" role="status">${esc(txt)}</span>`;
+
+  function tabsNav(label, items, active) {
+    return `<nav class="tabs-wrap" aria-label="${label}"><div class="tabs" role="tablist">${items.map(([id, txt, href]) =>
+      `<button role="tab" class="tab" aria-selected="${id === active}" tabindex="${id === active ? 0 : -1}" data-go="${href}">${txt}</button>`).join('')}</div></nav>`;
+  }
+  function dock(primary, secondary) {
+    return `<div class="dock-wrap"><div class="dock">
+      <button class="btn" data-act="${primary.act}" ${primary.attrs || ''}>${icon(primary.icon)}<span>${primary.label}</span></button>
+      ${secondary ? `<button class="icon-btn sm" aria-label="${secondary.label}" data-act="${secondary.act}">${icon(secondary.icon)}</button>` : ''}
+    </div></div>`;
+  }
+  function switchBtn() { return `<button class="icon-btn" aria-label="Trocar perfil" data-go="#/">${icon('swap_horiz')}</button>`; }
+
+  /* ============ Vistas: entrada ============ */
+  function viewEntrada() {
+    return {
+      cls: 'app', html: `<div class="view" style="padding:var(--section) var(--margin);gap:var(--section);justify-content:space-between">
+      <header class="row">
+        <div class="brand"><div class="avatar lg">${icon('recycling', '')}</div>
+          <div><span class="title">Recolixo</span><span class="label-sm muted">${CONFIG.cidade} · Moçambique</span></div></div>
+        ${S.origem === 'QR' ? badge('Via QR Code') : ''}
+      </header>
+      <main class="stack" style="gap:var(--section);margin:auto 0">
+        <section class="stack-sm">
+          <h1 class="display">Recolha de lixo simples na sua zona</h1>
+          <p class="body-lg muted" style="max-width:60ch">Marque a sua localização em ${CONFIG.cidade}, compare empresas com preços em ${CONFIG.moeda} e pague directamente no app.</p>
+        </section>
+        <section class="stack" aria-label="Seleção de perfil">
+          <a class="card link" href="#/provedor/dashboard">
+            <div class="row gap-md" style="gap:var(--g-lg)"><div class="tile">${icon('local_shipping')}</div>
+              <div class="stack-xs"><h2 class="title">Empresa de Recolha</h2><p class="body muted">${esc(empresaById(CONFIG.providerId).nome)} · Repasses em ${CONFIG.moeda}</p></div></div>
+            ${icon('arrow_forward', 'c-primary')}
+          </a>
+          <a class="card link green" href="#/cliente/${S.sub ? 'inicio' : 'empresas'}">
+            <div class="row gap-md" style="gap:var(--g-lg)"><div class="tile green">${icon('person')}</div>
+              <div class="stack-xs"><h2 class="title">Condomínio ou Cliente</h2><p class="body muted">Marcar localização · Ver preços</p></div></div>
+            ${icon('arrow_forward', 'c-secondary')}
+          </a>
+        </section>
+      </main>
+      <footer class="row divider"><span class="label-sm muted">Condomínios, empresas e bairros</span><span class="mono muted">${CONFIG.cidade}</span></footer>
+    </div>` };
+  }
+
+  /* ============ Cliente ============ */
+  const CLI_TABS = [['inicio', 'Início', '#/cliente/inicio'], ['empresas', 'Empresas', '#/cliente/empresas'], ['faturas', 'Faturas', '#/cliente/faturas'], ['perfil', 'Perfil', '#/cliente/perfil']];
+
+  function clienteShell(active, main, dockHtml) {
+    const sub = S.zona ? `${zonaNome(S.zona)} · ${CONFIG.cidade}` : 'Localização por marcar';
+    return `<div class="view">
+      <header class="topbar"><div class="brand"><div class="avatar green">${icon('person', '')}</div>
+        <div><span class="title">${esc(S.nome || 'Cliente Recolixo')}</span><span class="label-sm muted">${esc(sub)}</span></div></div>${switchBtn()}</header>
+      ${tabsNav('Navegação do Cliente', CLI_TABS, active)}
+      <main class="main">${main}</main>${dockHtml || ''}</div>`;
+  }
+
+  function pendente() { return S.faturas.find(f => f.estado === 'pendente'); }
+
+  function faturaCard(f) {
+    const e = empresaById(f.empresaId);
+    return `<article class="card"><header class="row">
+        <h3 class="title">Plano mensal · ${esc(e ? e.nome : '')}</h3>${f.estado === 'paga' ? badge('Paga') : badge('Pendente', 'error')}</header>
+      <div class="row"><p class="body muted tnum">${esc(f.ref)}${f.estado === 'paga' ? ' · ' + esc(f.metodo || '') : ' · vence ' + esc(f.vence || '')}</p>
+        <span class="h-md tnum">${money(f.valor)}</span></div>
+      ${f.estado === 'pendente' ? `<button class="btn" data-go="#/cliente/pagar/fatura/${f.id}">Pagar ${money(f.valor)} no App</button>` : ''}</article>`;
+  }
+
+  function viewClienteInicio() {
+    let main;
+    const e = S.sub && empresaById(S.sub.empresaId);
+    if (!e) {
+      main = `<section class="card pad-xl empty" style="border-radius:var(--r-lg)">
+        <div class="tile">${icon('pin_drop')}</div>
+        <h1 class="h-md">Ainda sem empresa de recolha</h1>
+        <p class="body muted">Marque o seu ponto de recolha para ver as empresas da sua zona, com preços e dias.</p>
+        <button class="btn" data-go="#/cliente/empresas">Ver empresas na minha zona</button></section>`;
+    } else {
+      const p = pendente();
+      main = `<section class="card pad-xl" aria-label="Estado do serviço">
+        <div class="row"><h1 class="h-md">${esc(e.nome)}</h1>${badge('Ativo')}</div>
+        <div class="grid2 divider"><div class="stack-xs"><span class="label-sm muted">Dias de recolha</span><span class="body">${e.dias.join(' · ')}</span></div>
+          <div class="stack-xs"><span class="label-sm muted">Mensalidade</span><span class="mono" style="font-size:13px">${money(e.preco)} / mês</span></div></div></section>
+        ${p ? `<section class="stack"><h2 class="title">Pagamento ao Recolixo</h2>${faturaCard(p)}</section>` : ''}
+        <section class="stack"><h2 class="title">Próxima recolha</h2>
+          <article class="card rowcard"><div class="stack-xs"><h3 class="title tnum">${esc(nextPickup(e.dias))}</h3><p class="body muted">${esc(e.periodo)} · ${esc(e.nome)}</p></div>${badge('Agendada', 'neutral')}</article></section>
+        ${S.pedidos.length ? `<section class="stack"><h2 class="title">Pedidos de recolha extra</h2>${S.pedidos.slice(-3).reverse().map(p2 =>
+          `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(p2.data)}</h3><p class="body muted">${esc(p2.nota || 'Recolha extra')}</p></div>${badge('Pedido enviado', 'warn')}</article>`).join('')}</section>` : ''}`;
+    }
+    return { cls: 'app', html: clienteShell('inicio', main, dock({ act: 'pedido', icon: 'local_shipping', label: 'Solicitar Coleta' }, { act: 'avaliar', icon: 'star', label: 'Avaliar serviço' })) };
+  }
+
+  let sortBy = 'preco';
+  function viewClienteEmpresas() {
+    const z = S.zona;
+    const locCard = `<section class="card flush" aria-label="Localização marcada">
+      <div class="card-head row" style="justify-content:flex-start;gap:var(--g-md)">
+        <div class="avatar lg" style="border-radius:50%">${icon('location_on')}</div>
+        <div class="stack-xs grow"><span class="label-sm c-primary">${z ? 'Ponto de recolha marcado' : 'Sem localização'}</span>
+          <h1 class="title">${esc(S.endereco || (z ? zonaNome(z) : 'Marque onde quer a recolha'))}</h1></div></div>
+      <div class="card-foot row"><span class="body muted">${z ? 'Zona: ' + esc(zonaNome(z)) + ', ' + CONFIG.cidade : 'Mapa, GPS ou escolha a zona'}</span>
+        <button class="btn text" data-act="mapa">${z ? 'Alterar' : 'Marcar'}</button></div></section>`;
+
+    let lista = '';
+    if (z) {
+      const arr = EMPRESAS.filter(e => e.zonas.includes(z)).sort((a, b) => sortBy === 'preco' ? a.preco - b.preco : b.avaliacao - a.avaliacao);
+      lista = `<section class="stack" aria-label="Empresas disponíveis na zona">
+        <div class="row"><h2 class="h-md">Empresas na sua zona</h2><span class="label-sm muted tnum">${arr.length} ${arr.length === 1 ? 'opção' : 'opções'}</span></div>
+        <div class="stack">${arr.map((e, i) => {
+          const atual = S.sub && S.sub.empresaId === e.id;
+          return `<article class="card ${i === 0 ? 'sel' : ''}">
+            <header class="row start"><div class="stack-xs"><h3 class="title">${esc(e.nome)}</h3>
+              <p class="body muted">${e.dias.length === 6 ? 'Diária (Seg–Sáb)' : e.dias.join(' · ')} · ${esc(e.periodo)}</p></div>
+              ${badge(e.avaliacao.toFixed(1) + ' ★', i === 0 ? '' : 'neutral')}</header>
+            <div class="row divider" style="align-items:baseline"><span class="label-sm muted">Mensalidade</span><span class="h-md tnum">${money(e.preco)}</span></div>
+            ${atual ? `<button class="btn ghost" disabled>Empresa atual</button>`
+              : `<button class="btn ${i === 0 ? '' : 'ghost'}" data-go="#/cliente/pagar/empresa/${e.id}">${i === 0 ? 'Selecionar e Pagar' : 'Selecionar'}</button>`}</article>`;
+        }).join('') || `<div class="card empty"><p class="body muted">Ainda não há empresas a servir esta zona.</p></div>`}</div></section>`;
+      if (!arr.length) lista = lista.replace('0 opções', 'sem opções');
+    }
+    return { cls: 'app', html: clienteShell('empresas', locCard + lista, dock({ act: 'mapa', icon: 'pin_drop', label: 'Marcar no Mapa' }, { act: 'ordenar', icon: 'tune', label: 'Ordenar empresas' })) };
+  }
+
+  function viewClienteFaturas() {
+    const fs = S.faturas.slice().sort((a, b) => (a.estado === 'pendente' ? -1 : 1) - (b.estado === 'pendente' ? -1 : 1) || b.criada - a.criada);
+    const main = fs.length ? `<section class="stack"><h1 class="h-md">Faturas</h1>${fs.map(faturaCard).join('')}</section>`
+      : `<section class="card empty"><div class="tile">${icon('receipt_long')}</div><h1 class="h-md">Sem faturas ainda</h1><p class="body muted">Quando escolher uma empresa e pagar, as faturas aparecem aqui.</p><button class="btn" data-go="#/cliente/empresas">Escolher empresa</button></section>`;
+    return { cls: 'app', html: clienteShell('faturas', main, '') };
+  }
+
+  function viewClientePerfil() {
+    const main = `<form class="stack" data-form="perfil" autocomplete="on"><h1 class="h-md">O seu perfil</h1>
+      <div class="field"><label for="p-nome">Nome do condomínio / empresa / cliente</label><input class="input" id="p-nome" name="nome" value="${esc(S.nome)}" placeholder="Ex.: Condomínio Polana"></div>
+      <div class="field"><label for="p-tel">Telemóvel</label><input class="input" id="p-tel" name="telefone" inputmode="tel" value="${esc(S.telefone)}" placeholder="84 123 4567"></div>
+      <div class="field"><label for="p-end">Morada do ponto de recolha</label><input class="input" id="p-end" name="endereco" value="${esc(S.endereco)}" placeholder="Av. Julius Nyerere, 420"></div>
+      <div class="row"><span class="body muted">Zona</span><span class="label-lg">${S.zona ? esc(zonaNome(S.zona)) : '—'}</span></div>
+      ${S.origem === 'QR' ? `<div class="row"><span class="body muted">Origem</span>${badge('Via QR Code')}</div>` : ''}
+      <button class="btn" type="submit">Guardar</button>
+      <button class="btn ghost" type="button" data-act="mapa">${icon('pin_drop')} Marcar localização</button></form>
+      <div class="note">${icon('info')}<p class="label-sm">Modo demonstração: dados guardados apenas neste dispositivo e nenhum pagamento é realmente cobrado.</p></div>
+      <button class="btn ghost" data-act="reset">${icon('restart_alt')} Repor dados de demonstração</button>`;
+    return { cls: 'app', html: clienteShell('perfil', main, '') };
+  }
+
+  /* ---------- Checkout ---------- */
+  let pay = { metodo: 'mpesa', tel: '', busy: false };
+  function viewPagar(modo, id) {
+    let empresa, valor, fatura = null;
+    if (modo === 'fatura') {
+      fatura = S.faturas.find(f => String(f.id) === String(id));
+      if (!fatura) return viewClienteFaturas();
+      empresa = empresaById(fatura.empresaId); valor = fatura.valor;
+    } else {
+      empresa = empresaById(id);
+      if (!empresa) return viewClienteEmpresas();
+      valor = empresa.preco;
+    }
+    const { comissao, repasse } = split(valor);
+    const back = modo === 'fatura' ? '#/cliente/inicio' : '#/cliente/empresas';
+    const M = (k, nome, sub, ic, off) => `<button type="button" class="method" data-act="metodo" data-v="${k}" aria-pressed="${pay.metodo === k}" ${off ? 'disabled style="opacity:.55;cursor:not-allowed"' : ''}>
+      <div class="row gap-md"><div class="tile sm">${icon(ic)}</div><div class="stack-xs" style="text-align:left"><span class="title">${nome}</span><span class="body muted">${sub}</span></div></div>
+      ${off ? badge('Em breve', 'neutral') : icon(pay.metodo === k ? 'check_circle' : 'radio_button_unchecked', 'check fill')}</button>`;
+    return { cls: 'app flow', html: `<div class="view" style="padding:var(--g-lg) var(--margin);gap:var(--section);justify-content:space-between">
+      <header class="row gap-md"><button class="icon-btn" aria-label="Voltar" data-go="${back}">${icon('arrow_back')}</button>
+        <div class="stack-xs"><h1 class="h-md">Pagamento ao Recolixo</h1><span class="label-sm muted">${esc(S.zona ? zonaNome(S.zona) + ' · ' + CONFIG.cidade : CONFIG.cidade)}</span></div></header>
+      <main class="stack" style="gap:var(--section);flex:1">
+        <section class="card pad-xl" aria-label="Resumo do serviço">
+          <div class="row"><div class="stack-xs"><span class="label-sm muted">Empresa selecionada</span><h2 class="title">${esc(empresa.nome)}</h2></div>${badge(empresa.dias.length === 6 ? 'Seg–Sáb' : empresa.dias.join(' · '))}</div>
+          <div class="stack-sm divider">
+            <div class="row"><span class="body muted">Repasse para ${esc(empresa.nome)}</span><span class="mono tnum">${money(repasse)}</span></div>
+            <div class="row"><span class="body muted">Comissão Recolixo (${Math.round(CONFIG.comissao * 100)}%)</span><span class="mono tnum">${money(comissao)}</span></div>
+            <div class="row divider"><span class="title">Total a pagar no app</span><span class="h-lg c-primary tnum">${money(valor)}</span></div></div></section>
+        <section class="stack" aria-label="Método de pagamento"><h2 class="title">Como prefere pagar?</h2>
+          <div class="stack-sm">${M('mpesa', 'M-Pesa', 'Vodacom · Confirmação imediata', 'smartphone')}${M('emola', 'e-Mola', 'Movitel · Carteira móvel', 'account_balance_wallet')}${M('cartao', 'Cartão Bancário', 'Débito ou crédito', 'credit_card', true)}</div>
+          <div class="field"><label for="pay-tel">Número ${pay.metodo === 'mpesa' ? 'M-Pesa (84 ou 85)' : 'e-Mola (86 ou 87)'}</label>
+            <input class="input" id="pay-tel" inputmode="numeric" maxlength="9" placeholder="8X XXX XXXX" value="${esc(pay.tel)}" autocomplete="tel-national"><span class="err" id="pay-err" hidden></span></div></section>
+        <div class="note">${icon('info')}<p class="label-sm">Modo demonstração: nenhum valor é cobrado. A integração M-Pesa / e-Mola é ligada ao backend de pagamentos.</p></div>
+      </main>
+      <footer class="stack-sm sticky-foot">
+        <button class="btn lg tnum" data-act="pagar" data-modo="${modo}" data-id="${esc(modo === 'fatura' ? fatura.id : empresa.id)}" ${pay.busy ? 'disabled' : ''}>${pay.busy ? icon('progress_activity', 'spin') + ' A processar…' : 'Pagar ' + money(valor)}</button>
+        <p class="label-sm muted" style="text-align:center">O Recolixo garante a recolha e transfere o valor à empresa parceira.</p></footer></div>` };
+  }
+
+  function successSheet(metodo, valor, repasse, comissao, empresa) {
+    openSheet(`<div class="empty"><div class="tile green" style="width:56px;height:56px">${icon('check_circle', 'fill')}</div>
+      <h2 class="h-md">Pagamento confirmado</h2>
+      <p class="body muted">${money(valor)} pagos via ${esc(metodo)} a ${esc(empresa)}. Repasse: ${money(repasse)} · Comissão Recolixo: ${money(comissao)}.</p>
+      ${Backend.session ? '' : '<p class="label-sm muted">(demonstração — sem cobrança real)</p>'}</div>
+      <button class="btn" data-act="close">Ver o meu serviço</button>`);
+  }
+
+  function doPay(modo, id) {
+    const re = pay.metodo === 'mpesa' ? /^8[45]\d{7}$/ : /^8[67]\d{7}$/;
+    const tel = pay.tel.replace(/\s/g, '');
+    const err = document.getElementById('pay-err');
+    if (!re.test(tel)) {
+      err.hidden = false; err.textContent = pay.metodo === 'mpesa' ? 'Indique um número M-Pesa válido (84/85 + 7 dígitos).' : 'Indique um número e-Mola válido (86/87 + 7 dígitos).';
+      document.getElementById('pay-tel').focus(); return;
+    }
+    pay.busy = true; render();
+    if (Backend.session) { // pagamento via servidor (comissão calculada no Supabase)
+      const nomeMetodo = pay.metodo === 'mpesa' ? 'M-Pesa' : 'e-Mola', metodo = pay.metodo;
+      Backend.pay(modo, id, metodo, tel).then(r => Backend.hydrate().then(() => r)).then(r => {
+        const f = S.faturas.find(x => String(x.id) === String(r.fatura_id)), e2 = empresaById(f ? f.empresaId : (S.sub && S.sub.empresaId));
+        pay.busy = false; pay.tel = ''; keepSheet = true; location.hash = '#/cliente/inicio';
+        successSheet(nomeMetodo, r.valor, r.repasse, r.comissao, e2 ? e2.nome : '');
+      }).catch(err => { pay.busy = false; render(); toast('Pagamento não concluído: ' + (err.message || 'erro')); });
+      return;
+    }
+    setTimeout(() => { // simulação do gateway
+      const now = new Date(), nome = pay.metodo === 'mpesa' ? 'M-Pesa' : 'e-Mola';
+      let f;
+      if (modo === 'fatura') {
+        f = S.faturas.find(x => String(x.id) === String(id));
+        f.estado = 'paga'; f.metodo = nome; f.data = now.toISOString();
+      } else {
+        const e = empresaById(id), s = split(e.preco);
+        S.sub = { empresaId: e.id, desde: now.toISOString() };
+        S.faturas = S.faturas.filter(x => x.estado !== 'pendente');
+        f = { id: uid('f'), empresaId: e.id, ref: mesRef(now), valor: e.preco, comissao: s.comissao, repasse: s.repasse, estado: 'paga', metodo: nome, data: now.toISOString(), criada: Date.now() };
+        S.faturas.push(f);
+      }
+      const e2 = empresaById(f.empresaId), prox = new Date(now.getFullYear(), now.getMonth() + 1, 5), sp = split(e2.preco);
+      if (!S.faturas.some(x => x.estado === 'pendente')) {
+        S.faturas.push({ id: uid('f'), empresaId: e2.id, ref: mesRef(prox), valor: e2.preco, comissao: sp.comissao, repasse: sp.repasse, estado: 'pendente', vence: '05 ' + MESES[prox.getMonth()], criada: Date.now() + 1 });
+      }
+      S.telefone = S.telefone || tel; save();
+      pay.busy = false; pay.tel = '';
+      keepSheet = true; location.hash = '#/cliente/inicio';
+      successSheet(nome, f.valor, f.repasse, f.comissao, e2.name || e2.nome);
+    }, 1400);
+  }
+
+  /* ---------- Mapa / localização ---------- */
+  let leafletMap = null, leafletPromise = null;
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(true);
+    if (leafletPromise) return leafletPromise;
+    leafletPromise = new Promise(res => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
+      const s = document.createElement('script'); s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s);
+      setTimeout(() => res(!!window.L), 6000);
+    });
+    return leafletPromise;
+  }
+
+  function openMapSheet() {
+    let sel = { zona: S.zona, latlng: S.latlng };
+    const html = () => `<div class="row"><h2 class="h-md">Marcar ponto de recolha</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
+      <div id="map" class="map map-fallback"><span class="body">A carregar mapa…</span></div>
+      <button class="btn ghost" type="button" id="gps">${icon('my_location')} Usar a minha localização</button>
+      <div class="field"><span class="label-sm" style="color:var(--on-surface-variant)">Ou escolha a zona</span>
+        <div class="chips" id="zchips">${ZONAS.map(z => `<button type="button" class="chip" data-z="${z.id}" aria-pressed="${sel.zona === z.id}">${esc(z.nome)}</button>`).join('')}</div></div>
+      <div class="field"><label for="m-end">Morada / referência</label><input class="input" id="m-end" value="${esc(S.endereco)}" placeholder="Av. Julius Nyerere, 420"></div>
+      <p class="label-sm" id="m-info" style="color:var(--on-surface-variant)"></p>
+      <button class="btn" id="m-ok">Confirmar localização</button>`;
+    openSheet(html(), root => {
+      const info = root.querySelector('#m-info'), chips = root.querySelector('#zchips');
+      let marker = null;
+      const setZona = (id, ll, move) => {
+        sel.zona = id; if (ll) sel.latlng = ll;
+        chips.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.z === id)));
+        info.textContent = id ? 'Zona: ' + zonaNome(id) : 'Este ponto está fora das zonas cobertas por agora.';
+        if (marker && sel.latlng) marker.setLatLng(sel.latlng);
+        if (move && leafletMap && sel.latlng) leafletMap.setView(sel.latlng, 14);
+      };
+      chips.addEventListener('click', e => {
+        const c = e.target.closest('.chip'); if (!c) return;
+        const z = zonaById(c.dataset.z); setZona(z.id, [z.lat, z.lng], true);
+      });
+      root.querySelector('#gps').addEventListener('click', () => {
+        if (!navigator.geolocation) { toast('GPS indisponível neste dispositivo'); return; }
+        navigator.geolocation.getCurrentPosition(p => {
+          const ll = [p.coords.latitude, p.coords.longitude], z = zonaMaisPerto(ll[0], ll[1]);
+          setZona(z ? z.id : null, ll, true);
+        }, () => toast('Não foi possível obter a localização'), { enableHighAccuracy: true, timeout: 8000 });
+      });
+      root.querySelector('#m-ok').addEventListener('click', () => {
+        if (!sel.zona) { toast('Escolha uma zona ou toque no mapa'); return; }
+        S.zona = sel.zona; S.latlng = sel.latlng; S.endereco = root.querySelector('#m-end').value.trim(); save();
+        closeSheet(); render(); sync(Backend.saveProfile());
+        toast('Localização guardada · ' + zonaNome(S.zona));
+      });
+      if (sel.zona) info.textContent = 'Zona: ' + zonaNome(sel.zona);
+      loadLeaflet().then(ok => {
+        const box = root.querySelector('#map'); if (!box || !sheetEl) return;
+        if (!ok) { box.innerHTML = '<span class="body">Mapa indisponível sem ligação. Escolha a zona abaixo.</span>'; return; }
+        box.className = 'map'; box.innerHTML = '';
+        const z0 = zonaById(sel.zona) || ZONAS[0], c0 = sel.latlng || [z0.lat, z0.lng];
+        leafletMap = L.map(box, { zoomControl: true }).setView(c0, 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(leafletMap);
+        marker = L.marker(c0, { draggable: true }).addTo(leafletMap);
+        const pick = ll => { const z = zonaMaisPerto(ll.lat, ll.lng); setZona(z ? z.id : null, [ll.lat, ll.lng], false); };
+        leafletMap.on('click', e => { marker.setLatLng(e.latlng); pick(e.latlng); });
+        marker.on('dragend', () => pick(marker.getLatLng()));
+        setTimeout(() => leafletMap && leafletMap.invalidateSize(), 60);
+      });
+    });
+  }
+
+  /* ============ Empresa de recolha (provedor) ============ */
+  const PRO_TABS = [['dashboard', 'Dashboard', '#/provedor/dashboard'], ['clientes', 'Clientes', '#/provedor/clientes'], ['rotas', 'Rotas', '#/provedor/rotas'], ['veiculos', 'Veículos', '#/provedor/veiculos']];
+
+  function proEmpresa() { return (Backend.pro && Backend.pro.empresa) || empresaById(CONFIG.providerId); }
+
+  function proClientes() {
+    if (Backend.pro) return Backend.pro.clientes;
+    const base = CLIENTES_DEMO.map(c => Object.assign({}, c));
+    const mine = [];
+    if (S.sub && S.sub.empresaId === CONFIG.providerId) {
+      const paga = S.faturas.some(f => f.empresaId === CONFIG.providerId && f.estado === 'paga');
+      mine.push({ id: 'me', nome: S.nome || 'Novo cliente (app)', endereco: S.endereco || 'Via app Recolixo', zona: S.zona || 'polana', dias: empresaById(CONFIG.providerId).dias, valor: empresaById(CONFIG.providerId).preco, pago: paga });
+    }
+    const extra = S.clientesExtra.map(c => Object.assign({}, c));
+    return mine.concat(base, extra);
+  }
+  function proFinance() {
+    if (Backend.pro) return Backend.pro.fin;
+    const cs = proClientes().filter(c => c.pago);
+    const bruto = cs.reduce((a, c) => a + c.valor, 0);
+    const com = cs.reduce((a, c) => a + split(c.valor).comissao, 0);
+    return { bruto, comissao: com, repasse: bruto - com, pagos: cs.length };
+  }
+
+  function proShell(active, main, dockHtml) {
+    const e = proEmpresa();
+    return `<div class="view"><header class="topbar"><div class="brand"><div class="avatar">${icon('recycling', '')}</div>
+      <div><span class="title">${esc(e.nome)}</span><span class="label-sm muted">Parceiro Recolixo</span></div></div>${Backend.pro ? `<button class="icon-btn" aria-label="Terminar sessão" data-act="sair-pro">${icon('logout')}</button>` : switchBtn()}</header>
+      ${tabsNav('Navegação do Provedor', PRO_TABS, active)}<main class="main">${main}</main>${dockHtml || ''}</div>`;
+  }
+  const pStatus = c => c.pago ? badge('Pago') : badge('Pendente', 'error');
+
+  function viewProDashboard() {
+    const cs = proClientes(), fin = proFinance(), e = proEmpresa();
+    const kpi = (l, ic, v, cls) => `<article class="card kpi"><div class="row"><span class="label-sm muted">${l}</span>${icon(ic, cls || 'c-primary')}</div><p class="h-lg tnum ${cls === 'c-secondary' ? 'c-secondary' : ''}" style="font-size:${String(v).length > 9 ? 20 : 24}px">${v}</p></article>`;
+    const week = 'Lote semanal #' + Math.ceil((((new Date()) - new Date(new Date().getFullYear(), 0, 1)) / 864e5 + 1) / 7);
+    const demoBanner = Backend.pro ? '' : `<div class="note">${icon('info')}<div class="stack-sm"><p class="label-sm">Dados de demonstração.${Backend.ready() ? ' Entre com a conta da sua empresa para ver clientes e repasses reais.' : ''}</p>${Backend.ready() ? '<button class="btn ghost" data-act="pro-login">Entrar com conta da empresa</button>' : ''}</div></div>`;
+    const main = demoBanner + `<section class="stack"><div class="row"><h1 class="h-md">Resumo de hoje</h1><span class="label-sm muted">${[...new Set(cs.map(c => zonaNome(c.zona)))].slice(0, 2).join(' · ')}</span></div>
+      <div class="grid2">${kpi('Condomínios', 'apartment', cs.length)}${kpi('Repasse líquido', 'account_balance_wallet', money(fin.repasse), 'c-secondary')}
+        ${kpi('Comissão App (' + Math.round(CONFIG.comissao * 100) + '%)', 'percent', money(fin.comissao))}${kpi('Avaliação', 'star', e.avaliacao.toFixed(1), 'c-tertiary')}</div></section>
+      <section class="stack"><div class="row"><h2 class="title">Recolhas agendadas</h2><span class="badge num">${Math.min(3, cs.length)}</span></div>
+        <div class="stack-sm">${cs.slice(0, 3).map(c => `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(c.nome)}</h3><p class="body muted">${esc(c.endereco)} · ${c.dias.join(', ')}</p></div>${pStatus(c)}</article>`).join('')}</div></section>
+      <section class="stack"><h2 class="title">Repasses via Recolixo</h2>
+        <article class="card rowcard"><div class="stack-xs"><h3 class="title">${week}</h3><p class="body muted tnum">Bruto ${money(fin.bruto)} · Taxa ${money(fin.comissao)}</p></div>
+          <div class="stack-xs" style="align-items:flex-end"><span class="title c-secondary tnum">${money(fin.repasse)}</span>${badge('A transferir')}</div></article></section>`;
+    return { cls: 'app', html: proShell('dashboard', main, dock({ act: 'novo-cliente', icon: 'add', label: 'Novo Cliente' }, { act: 'ir-rotas', icon: 'map', label: 'Abrir mapa de rotas' })) };
+  }
+
+  let cliQuery = '';
+  function viewProClientes() {
+    const q = cliQuery.toLowerCase();
+    const cs = proClientes().filter(c => !q || c.nome.toLowerCase().includes(q) || c.endereco.toLowerCase().includes(q) || zonaNome(c.zona).toLowerCase().includes(q));
+    const main = `<section class="stack"><div class="row"><h1 class="h-md">Clientes</h1><span class="label-sm muted tnum">${cs.length}</span></div>
+      <div class="field"><label class="label-sm" for="cq" style="position:absolute;left:-9999px">Pesquisar clientes</label><input class="input" id="cq" type="search" placeholder="Pesquisar por nome, morada ou zona" value="${esc(cliQuery)}"></div>
+      <div class="stack-sm" id="cli-list">${cs.map(c => `<article class="card rowcard"><div class="stack-xs" style="min-width:0"><h3 class="title">${esc(c.nome)}</h3><p class="body muted">${esc(c.endereco)} · ${esc(zonaNome(c.zona))}</p><p class="label-sm muted">${c.dias.join(', ')} · ${money(c.valor)}/mês</p></div>${pStatus(c)}</article>`).join('') || '<div class="card empty"><p class="body muted">Nenhum cliente encontrado.</p></div>'}</div></section>`;
+    return { cls: 'app', html: proShell('clientes', main, dock({ act: 'novo-cliente', icon: 'add', label: 'Novo Cliente' })) };
+  }
+
+  let rotasModo = 'mapa';
+  function proRotas() { return Backend.pro ? Backend.pro.rotas : ROTAS_DEMO.concat(S.rotasExtra); }
+  function viewProRotas() {
+    const rs = proRotas(), ativa = rs.find(r => r.ativa) || rs[0];
+    const diagram = ativa ? (() => {
+      const zs = ativa.zonas.map(zonaNome);
+      const parts = zs.map((z, i) => `<div class="stop"><span class="dot ${i === 0 ? '' : i === zs.length - 1 ? 'o' : 'g'}"></span><span class="label-sm">${esc(z)}</span></div>` + (i < zs.length - 1 ? `<div class="line ${i > 0 ? 'off' : ''}"></div>` : '')).join('');
+      return `<section class="card flush" aria-label="Mapa da rota ativa"><div class="card-head"><div class="row"><span class="label-sm c-primary">${esc(ativa.nome)}</span><span class="mono muted">${zs.length} ${zs.length === 1 ? 'zona' : 'zonas'}</span></div><div class="route">${parts}</div></div>
+        <div class="card-foot row"><div class="row gap-md" style="gap:var(--g-sm)">${icon('local_shipping', 'c-primary')}<span class="mono">${esc(ativa.placa || '—')}</span></div><span class="body muted tnum">Saída ${esc(ativa.hora)}</span></div></section>`;
+    })() : '';
+    const main = `<section class="row"><div class="stack-xs"><h1 class="h-md">Rotas em ${CONFIG.cidade}</h1><span class="label-sm muted">${rs.filter(r => r.ativa).length} ativas</span></div>
+      <div class="seg" role="tablist" aria-label="Modo de visualização"><button role="tab" aria-selected="${rotasModo === 'mapa'}" data-act="rmodo" data-v="mapa">${icon('map')}Mapa</button><button role="tab" aria-selected="${rotasModo === 'lista'}" data-act="rmodo" data-v="lista">${icon('list')}Lista</button></div></section>
+      ${rotasModo === 'mapa' ? diagram : ''}
+      <section class="stack"><h2 class="title">Rotas programadas</h2><div class="stack-sm">${rs.map(r => `<article class="card"><header class="row"><h3 class="title">${esc(r.nome)}</h3>${r.ativa ? badge('Ativa') : badge('Pausada', 'neutral')}</header>
+        <div class="row"><p class="body muted">${r.zonas.map(zonaNome).join(' + ')} · ${r.dias.join(', ')}</p><span class="mono muted">${esc(r.hora)}</span></div></article>`).join('')}</div></section>`;
+    return { cls: 'app', html: proShell('rotas', main, dock({ act: 'nova-rota', icon: 'add_road', label: 'Nova Rota' })) };
+  }
+
+  function proVeiculos() { return Backend.pro ? Backend.pro.veiculos : VEICULOS_DEMO.concat(S.veiculosExtra); }
+  function viewProVeiculos() {
+    const vs = proVeiculos();
+    const main = `<section class="stack"><div class="row"><h1 class="h-md">Veículos</h1><span class="label-sm muted tnum">${vs.length}</span></div>
+      <div class="stack-sm">${vs.map(v => `<article class="card rowcard"><div class="row gap-md"><div class="tile sm">${icon(v.tipo === 'Camião' ? 'local_shipping' : 'airport_shuttle')}</div>
+        <div class="stack-xs"><h3 class="title mono" style="font-size:14px">${esc(v.placa)}</h3><p class="body muted">${esc(v.tipo)} · ${esc(v.capacidade)}</p></div></div>
+        ${v.status === 'ativo' ? badge('Ativo') : badge('Manutenção', 'warn')}</article>`).join('')}</div></section>`;
+    return { cls: 'app', html: proShell('veiculos', main, dock({ act: 'novo-veiculo', icon: 'add', label: 'Novo Veículo' })) };
+  }
+
+  /* ---------- Formulários (folhas) ---------- */
+  function formSheet(titulo, form, campos, botao) {
+    openSheet(`<div class="row"><h2 class="h-md">${titulo}</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
+      <form class="stack" data-form="${form}">${campos}<button class="btn" type="submit">${botao}</button></form>`);
+  }
+  const chipGroup = (name, items) => `<div class="chips" data-chips="${name}">${items.map(([v, t]) => `<button type="button" class="chip" data-v="${v}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;
+  const zonaOptions = () => ZONAS.map(z => `<option value="${z.id}">${esc(z.nome)}</option>`).join('');
+
+  /* ============ Router ============ */
+  function route() {
+    const p = (location.hash.replace(/^#\/?/, '') || '').split('/');
+    const [area, sec, a, b] = p;
+    if (area === 'cliente') {
+      if (sec === 'pagar') return viewPagar(a, b);
+      return ({ inicio: viewClienteInicio, empresas: viewClienteEmpresas, faturas: viewClienteFaturas, perfil: viewClientePerfil }[sec] || viewClienteInicio)();
+    }
+    if (area === 'provedor') {
+      return ({ dashboard: viewProDashboard, clientes: viewProClientes, rotas: viewProRotas, veiculos: viewProVeiculos }[sec] || viewProDashboard)();
+    }
+    return viewEntrada();
+  }
+  function render() {
+    const v = route();
+    $app.className = v.cls; $app.innerHTML = v.html;
+    document.title = 'Recolixo — ' + (location.hash.includes('provedor') ? 'Empresa de recolha' : location.hash.includes('cliente') ? 'Cliente' : 'Recolha de lixo na sua zona');
+  }
+  let keepSheet = false;
+  window.addEventListener('hashchange', () => { if (!keepSheet) closeSheet(); keepSheet = false; render(); window.scrollTo(0, 0); });
+
+  /* ============ Eventos ============ */
+  const ACT = {
+    close: closeSheet,
+    mapa: openMapSheet,
+    reset() { if (confirm('Repor todos os dados de demonstração neste dispositivo?')) { S = Object.assign({}, DEFAULT_STATE); save(); location.hash = '#/'; render(); toast('Dados repostos'); } },
+    metodo(el) { pay.metodo = el.dataset.v; render(); },
+    pagar(el) { doPay(el.dataset.modo, el.dataset.id); },
+    ordenar() {
+      openSheet(`<div class="row"><h2 class="h-md">Ordenar empresas</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
+        <div class="stack-sm"><button class="method" data-act="sort" data-v="preco" aria-pressed="${sortBy === 'preco'}"><span class="title">Preço mais baixo</span>${icon(sortBy === 'preco' ? 'check_circle' : 'radio_button_unchecked', 'check fill')}</button>
+        <button class="method" data-act="sort" data-v="nota" aria-pressed="${sortBy === 'nota'}"><span class="title">Melhor avaliação</span>${icon(sortBy === 'nota' ? 'check_circle' : 'radio_button_unchecked', 'check fill')}</button></div>`);
+    },
+    sort(el) { sortBy = el.dataset.v; closeSheet(); render(); },
+    pedido() {
+      if (!S.sub) { toast('Escolha primeiro uma empresa de recolha'); return; }
+      const e = empresaById(S.sub.empresaId);
+      openSheet(`<div class="row"><h2 class="h-md">Solicitar recolha extra</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
+        <p class="body muted">Pedido enviado a ${esc(e.nome)}. Valor e disponibilidade são confirmados pela empresa.</p>
+        <form class="stack" data-form="pedido"><div class="field"><label for="pd-n">O que precisa de recolher?</label><textarea class="input" id="pd-n" name="nota" rows="3" placeholder="Ex.: entulho de obras, 6 sacos grandes"></textarea></div><button class="btn" type="submit">Enviar pedido</button></form>`);
+    },
+    avaliar() {
+      if (!S.sub) { toast('Só pode avaliar depois de escolher uma empresa'); return; }
+      let n = (S.avaliacao && S.avaliacao.n) || 0;
+      const stars = () => [1, 2, 3, 4, 5].map(i => `<button type="button" class="${i <= n ? 'on' : ''}" data-act="estrela" data-v="${i}" aria-label="${i} estrelas">${icon('star', i <= n ? 'fill' : '')}</button>`).join('');
+      openSheet(`<div class="row"><h2 class="h-md">Avaliar serviço</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
+        <div class="stars" id="stars">${stars()}</div><button class="btn" id="ev-ok">Enviar avaliação</button>`, root => {
+          root.addEventListener('click', e => {
+            const b = e.target.closest('[data-act=estrela]');
+            if (b) { n = Number(b.dataset.v); root.querySelector('#stars').innerHTML = stars(); }
+          });
+          root.querySelector('#ev-ok').addEventListener('click', () => {
+            if (!n) { toast('Escolha de 1 a 5 estrelas'); return; }
+            S.avaliacao = { n, em: Date.now() }; save(); if (Backend.session && S.sub) sync(Backend.avaliar(S.sub.empresaId, n)); closeSheet(); toast('Obrigado pela avaliação!');
+          });
+        });
+    },
+    'sair-pro'() { Backend.proLogout().then(() => { location.hash = '#/'; render(); toast('Sessão terminada'); }); },
+    'pro-login'() {
+      openSheet(`<div class="row"><h2 class="h-md">Conta da empresa</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
+        <form class="stack" data-form="pro-login"><div class="field"><label for="pl-e">Email</label><input class="input" id="pl-e" name="email" type="email" required autocomplete="username"></div>
+        <div class="field"><label for="pl-p">Palavra-passe</label><input class="input" id="pl-p" name="password" type="password" required autocomplete="current-password"></div>
+        <span class="err label-sm" id="pl-err" style="color:var(--error)" hidden></span><button class="btn" type="submit">Entrar</button></form>`);
+    },
+    'novo-cliente'() {
+      if (Backend.pro) { // clientes chegam pelo app: partilhar o link/QR da zona
+        const base = location.origin + location.pathname;
+        openSheet(`<div class="row"><h2 class="h-md">Convidar clientes</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
+          <p class="body muted">Os clientes registam-se pela app. Use um link por zona nas brochuras de QR code.</p>
+          <div class="stack-sm">${ZONAS.map(z => `<div class="card"><span class="label-lg">${esc(z.nome)}</span><span class="mono muted" style="word-break:break-all">${esc(base)}?zona=${esc(z.id)}</span></div>`).join('')}</div>`);
+        return;
+      }
+      formSheet('Novo cliente', 'cliente', `
+        <div class="field"><label for="nc-n">Nome</label><input class="input" id="nc-n" name="nome" required placeholder="Condomínio Mar Azul"></div>
+        <div class="field"><label for="nc-e">Morada</label><input class="input" id="nc-e" name="endereco" required placeholder="Av. Marginal, 120"></div>
+        <div class="field"><label for="nc-z">Zona</label><select class="input" id="nc-z" name="zona">${zonaOptions()}</select></div>`, 'Adicionar cliente');
+    },
+    'nova-rota'() {
+      formSheet('Nova rota', 'rota', `
+        <div class="field"><label for="nr-n">Nome da rota</label><input class="input" id="nr-n" name="nome" required placeholder="Rota Costa do Sol"></div>
+        <div class="field"><label>Zonas</label>${chipGroup('zonas', ZONAS.map(z => [z.id, z.nome]))}</div>
+        <div class="field"><label>Dias</label>${chipGroup('dias', DIAS.map(d => [d, d]))}</div>
+        <div class="field"><label for="nr-h">Hora de saída</label><input class="input" id="nr-h" name="hora" type="time" value="07:30" required></div>
+        <div class="field"><label for="nr-v">Veículo</label><select class="input" id="nr-v" name="placa">${proVeiculos().filter(v => v.status === 'ativo').map(v => `<option>${esc(v.placa)}</option>`).join('')}</select></div>`, 'Criar rota');
+    },
+    'novo-veiculo'() {
+      formSheet('Novo veículo', 'veiculo', `
+        <div class="field"><label for="nv-p">Matrícula</label><input class="input mono" id="nv-p" name="placa" required placeholder="ABC-123-MC" style="text-transform:uppercase"></div>
+        <div class="field"><label for="nv-t">Tipo</label><select class="input" id="nv-t" name="tipo"><option>Camião</option><option>Carrinha</option></select></div>
+        <div class="field"><label for="nv-c">Capacidade</label><input class="input" id="nv-c" name="capacidade" required placeholder="3 ton"></div>`, 'Adicionar veículo');
+    },
+    'ir-rotas'() { location.hash = '#/provedor/rotas'; },
+    rmodo(el) { rotasModo = el.dataset.v; render(); }
+  };
+
+  document.addEventListener('click', e => {
+    const chip = e.target.closest('[data-chips] .chip');
+    if (chip) { chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true')); return; }
+    const go = e.target.closest('[data-go]');
+    if (go && !go.disabled) { closeSheet(); if (location.hash === go.dataset.go) render(); else location.hash = go.dataset.go; return; }
+    const a = e.target.closest('[data-act]');
+    if (a && ACT[a.dataset.act]) { e.preventDefault(); ACT[a.dataset.act](a, e); }
+  });
+
+  document.addEventListener('input', e => {
+    if (e.target.id === 'pay-tel') { pay.tel = e.target.value.replace(/[^\d ]/g, ''); const er = document.getElementById('pay-err'); if (er) er.hidden = true; }
+    if (e.target.id === 'cq') {
+      cliQuery = e.target.value; const pos = e.target.selectionStart; render();
+      const i = document.getElementById('cq'); if (i) { i.focus(); i.setSelectionRange(pos, pos); }
+    }
+  });
+
+  document.addEventListener('submit', e => {
+    const f = e.target.closest('[data-form]'); if (!f) return;
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f).entries());
+    const pressed = n => [...f.querySelectorAll(`[data-chips="${n}"] .chip[aria-pressed="true"]`)].map(c => c.dataset.v);
+    switch (f.dataset.form) {
+      case 'perfil':
+        S.nome = d.nome.trim(); S.telefone = d.telefone.trim(); S.endereco = d.endereco.trim(); save(); render(); toast('Perfil guardado'); sync(Backend.saveProfile()); break;
+      case 'pedido':
+        S.pedidos.push({ data: new Date().getDate() + ' ' + MESES[new Date().getMonth()], nota: d.nota.trim() }); save(); if (Backend.session && S.sub) sync(Backend.pedido(S.sub.empresaId, d.nota.trim())); closeSheet(); render(); toast('Pedido enviado à empresa'); break;
+      case 'cliente':
+        S.clientesExtra.push({ id: uid('c'), nome: d.nome.trim(), endereco: d.endereco.trim(), zona: d.zona, dias: empresaById(CONFIG.providerId).dias, valor: empresaById(CONFIG.providerId).preco, pago: false }); save(); closeSheet(); render(); toast('Cliente adicionado'); break;
+      case 'pro-login': {
+        const er = document.getElementById('pl-err'); er.hidden = true;
+        Backend.proLogin(d.email.trim(), d.password).then(() => { closeSheet(); render(); toast('Sessão iniciada'); }).catch(x => { er.textContent = x.message; er.hidden = false; });
+        break;
+      }
+      case 'rota': {
+        const zonas = pressed('zonas'), dias = pressed('dias');
+        if (!zonas.length || !dias.length) { toast('Escolha pelo menos uma zona e um dia'); return; }
+        if (Backend.pro) { Backend.addRota({ nome: d.nome.trim(), zonas, dias, hora: d.hora, placa: d.placa }).then(() => { closeSheet(); rotasModo = 'mapa'; render(); toast('Rota criada'); }).catch(x => toast('Erro: ' + x.message)); return; }
+        S.rotasExtra.push({ id: uid('r'), nome: d.nome.trim(), zonas, dias, hora: d.hora, placa: d.placa, ativa: true }); save(); closeSheet(); rotasModo = 'mapa'; render(); toast('Rota criada'); break;
+      }
+      case 'veiculo':
+        if (Backend.pro) { Backend.addVeiculo({ placa: d.placa.trim().toUpperCase(), tipo: d.tipo, capacidade: d.capacidade.trim() }).then(() => { closeSheet(); render(); toast('Veículo adicionado'); }).catch(x => toast('Erro: ' + x.message)); return; }
+        S.veiculosExtra.push({ id: uid('v'), placa: d.placa.trim().toUpperCase(), tipo: d.tipo, capacidade: d.capacidade.trim(), status: 'ativo' }); save(); closeSheet(); render(); toast('Veículo adicionado'); break;
+    }
+  });
+
+  render();
+  Backend.init(() => S, save).then(ok => {
+    if (!ok) return;
+    if (S.origem === 'QR' && S.zona && !S.qrLogged && Backend.session) { S.qrLogged = true; save(); sync(Backend.qr(S.zona)); }
+    if (!sheetEl) render();
+  });
+})();

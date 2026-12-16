@@ -2,53 +2,19 @@
 <html lang="pt">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LixoApp - Gestão de Resíduos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#00288E">
+  <meta name="description" content="Recolixo — recolha de lixo simples na sua zona. Compare empresas, veja preços e pague no app.">
+  <title>Recolixo — Recolha de lixo na sua zona</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body>
-  <header class="app-header">
-    <div class="logo-container">
-      <i class="fas fa-trash"></i>
-      <span class="logo-text">LixoApp</span>
-    </div>
-    <button class="hamburger" id="hamburger-menu" aria-label="Abrir menu">
-      <i class="fas fa-bars"></i>
-    </button>
-  </header>
-  <nav class="top-dropdown-menu" id="top-dropdown-menu">
-    <ul>
-      <li><a href="#" class="menu-link"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
-      <li><a href="#" class="menu-link"><i class="fas fa-users"></i> Clientes</a></li>
-      <li><a href="#" class="menu-link"><i class="fas fa-route"></i> Rotas</a></li>
-      <li><a href="#" class="menu-link"><i class="fas fa-truck"></i> Veículos</a></li>
-      <li><button class="logout-btn"><i class="fas fa-sign-out-alt"></i> Sair</button></li>
-    </ul>
-  </nav>
-  <main>
-    <section id="login-section" class="login-section">
-      <div class="login-container">
-        <div class="login-header">
-          <i class="fas fa-trash"></i>
-          <h1>LixoApp</h1>
-          <p>Gestão Inteligente de Resíduos</p>
-        </div>
-        <div class="login-options">
-          <button class="login-button" onclick="login('provedor')">
-            <i class="fas fa-truck"></i>
-            Área do Provedor
-          </button>
-          <button class="login-button" onclick="login('cliente')">
-            <i class="fas fa-user"></i>
-            Área do Cliente
-          </button>
-        </div>
-      </div>
-    </section>
-  </main>
-
+  <div id="app" class="app" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="data.js"></script>
-  <script src="scripts.js"></script>
+  <script src="backend.js"></script>
+  <script src="app.js"></script>
 </body>
-</html> 
+</html>

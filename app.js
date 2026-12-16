@@ -20,8 +20,8 @@
   // Chegada por QR code: index.html?zona=polana
   (function fromQR() {
     try {
-      const z = new URLSearchParams(location.search).get('zona');
-      if (z && ZONAS.some(x => x.id === z)) { S.zona = z; S.origem = 'QR'; save(); }
+      const q = new URLSearchParams(location.search), z = q.get('zona'), b = q.get('b');
+      if (z && ZONAS.some(x => x.id === z)) { S.zona = z; S.origem = 'QR'; if (b && /^[a-z0-9]{4,20}$/i.test(b)) S.brochura = b; save(); }
     } catch (e) { /* ignora */ }
   })();
 
@@ -696,7 +696,7 @@
   Backend.init(() => S, save, MODE).then(ok => {
     booted = true;
     if (!ok) { if (MODE !== 'ambos') render(); return; }
-    if (S.origem === 'QR' && S.zona && !S.qrLogged && Backend.session) { S.qrLogged = true; save(); sync(Backend.qr(S.zona)); }
+    if (S.origem === 'QR' && S.zona && !S.qrLogged && Backend.session) { S.qrLogged = true; save(); sync(Backend.qr(S.zona, S.brochura)); }
     if (!sheetEl) render();
   });
 })();

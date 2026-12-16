@@ -66,7 +66,7 @@ const Backend = (function () {
     if (!B.session) return;
     const S = getS();
     const row = { id: B.user.id, nome: S.nome || '', telefone: S.telefone || '', endereco: S.endereco || '', zona_id: S.zona || null,
-      lat: S.latlng ? S.latlng[0] : null, lng: S.latlng ? S.latlng[1] : null, origem: S.origem || null, atualizado_em: new Date().toISOString() };
+      lat: S.latlng ? S.latlng[0] : null, lng: S.latlng ? S.latlng[1] : null, origem: S.origem || null, brochura: S.brochura || null, atualizado_em: new Date().toISOString() };
     const r = await sb.from('perfis').upsert(row);
     if (r.error) throw r.error;
   };
@@ -88,7 +88,7 @@ const Backend = (function () {
     const r = await sb.from('avaliacoes').insert({ cliente_id: B.user.id, empresa_id: empresaId, estrelas });
     if (r.error) throw r.error;
   };
-  B.qr = async function (zona) { if (sb) { await sb.from('qr_leituras').insert({ zona_id: zona }); } };
+  B.qr = async function (zona, brochura) { if (sb) { await sb.from('qr_leituras').insert({ zona_id: zona, brochura: brochura || null }); } };
 
   // Empresa de recolha
   B.loadPro = async function () {

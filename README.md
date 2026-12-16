@@ -33,4 +33,11 @@ As duas partilham `data.js`, `backend.js`, `app.js` e `styles.css`; o modo vem d
 
 ## SuperAdmin
 
-`superadmin.html` — controlo de todos os utilizadores das duas apps (equipa Recolixo): resumo, lista de contas (cliente, recolhedor, visitante, superadmin), suspender/reativar, dar/retirar superadmin, empresas (ativar/suspender, associar contas), registo de ações. A autorização está no servidor (funções `admin_*`, só para quem está em `public.superadmins`). A página não está ligada às apps e tem `noindex`.
+`superadmin.html` (tema escuro, desenho do Stitch) — só para a equipa Recolixo. A autorização está no servidor (funções `admin_*`, só para quem está em `public.superadmins`); a página não está ligada às apps e tem `noindex`.
+
+- **Resumo:** totais, comissão, valor a repassar e tabela de repasses por empresa.
+- **Transferir:** modal com cálculo (cobrado − comissão), escolha da conta de destino (M-Pesa, e-Mola, NIB) e comprovativo com referência `REC-AAAA-NNNN`. Regista o repasse e marca as faturas como repassadas; **o envio do dinheiro faz-se fora da app**. Com `modo_demo` ativo o comprovativo fica marcado como demonstração.
+- **Utilizadores:** todas as contas das duas apps, suspender/reativar, dar/retirar superadmin.
+- **Empresas:** ativar/suspender, contas de acesso e contas de destino do repasse.
+- **QR Codes:** gera brochuras (`?zona=<zona>&b=<código>`) com QR real, conta leituras e subscrições por brochura e imprime em A5.
+- **Registo:** últimas 100 ações.

@@ -30,3 +30,7 @@ Sem build: abrir `index.html` ou `python3 -m http.server`. Estado guardado em `l
 As duas partilham `data.js`, `backend.js`, `app.js` e `styles.css`; o modo vem de `window.RECOLIXO_APP` em cada HTML.
 
 **SMS:** ligue um fornecedor em Supabase → Authentication → Sign In / Providers → Phone. Depois ponha `smsObrigatorio: true` em `data.js` para remover o "Continuar sem código (modo de demonstração)".
+
+## SuperAdmin
+
+`superadmin.html` — controlo de todos os utilizadores das duas apps (equipa Recolixo): resumo, lista de contas (cliente, recolhedor, visitante, superadmin), suspender/reativar, dar/retirar superadmin, empresas (ativar/suspender, associar contas), registo de ações. A autorização está no servidor (funções `admin_*`, só para quem está em `public.superadmins`). A página não está ligada às apps e tem `noindex`.

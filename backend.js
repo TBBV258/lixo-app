@@ -96,6 +96,8 @@ const Backend = (function () {
     if (!B.session || !B.user || B.user.is_anonymous) return;
     const m = await sb.from('empresa_membros').select('empresa_id').eq('user_id', B.user.id);
     if (m.error || !m.data.length) return;
+    const sp = await sb.from('perfis').select('suspenso').eq('id', B.user.id).maybeSingle();
+    if (sp.data && sp.data.suspenso) throw new Error('Conta suspensa; contacte o Recolixo');
     const eid = m.data[0].empresa_id;
     const empresa = EMPRESAS.find(e => e.id === eid) || (await sb.from('empresas').select('*').eq('id', eid).maybeSingle()).data;
     if (!empresa) return;

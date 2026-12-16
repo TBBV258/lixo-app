@@ -41,3 +41,8 @@ As duas partilham `data.js`, `backend.js`, `app.js` e `styles.css`; o modo vem d
 - **Empresas:** ativar/suspender, contas de acesso e contas de destino do repasse.
 - **QR Codes:** gera brochuras (`?zona=<zona>&b=<código>`) com QR real, conta leituras e subscrições por brochura e imprime em A5.
 - **Registo:** últimas 100 ações.
+
+## Ocorrências, retenção de repasse e confirmação de recolha
+- **Cliente**: "Reportar falha" (camião não passou / recolha incompleta / atraso) retém o repasse da fatura do mês; "Alertas" guarda preferências de WhatsApp/SMS (o envio real ainda não está ligado); código de recolha pessoal.
+- **Recolhedor**: "Confirmar recolha" valida o código do cliente, com foto opcional (bucket privado `provas`).
+- **SuperAdmin**: separador "Ocorrências" — Libertar repasse ou Reembolsar (a devolução do dinheiro é feita fora da app).

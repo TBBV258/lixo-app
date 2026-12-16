@@ -196,6 +196,18 @@
       ${f.estado === 'pendente' ? `<button class="btn" data-go="#/cliente/pagar/fatura/${f.id}">Pagar ${money(f.valor)} no App</button>` : ''}</article>`;
   }
 
+  const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  function fmtQuando(iso) {
+    const d = new Date(iso); if (isNaN(d)) return '—';
+    return DIAS_CURTOS[d.getDay()] + ' · ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  const MOTIVOS = { camiao_nao_passou: 'Camião não passou', incompleta: 'Recolha incompleta', atraso: 'Atraso superior a 4 horas' };
+  function ocorrenciaCard() {
+    const o = S.ocorrencia; if (!o) return '';
+    const est = { retido: ['Em análise', 'warn'], registado: ['Registada', 'neutral'], libertado: ['Resolvida', ''], reembolsado: ['Reembolsada', ''] }[o.estado] || ['Registada', 'neutral'];
+    return `<section class="stack"><h2 class="title">Falha reportada</h2><article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(MOTIVOS[o.motivo] || 'Falha')}</h3><p class="body muted">${o.estado === 'retido' ? 'A equipa Recolixo está a analisar e o repasse à empresa está retido.' : 'Obrigado pelo aviso.'}</p></div>${badge(est[0], est[1])}</article></section>`;
+  }
+
   function viewClienteInicio() {
     let main;
     const e = S.sub && empresaById(S.sub.empresaId);
@@ -212,8 +224,13 @@
         <div class="grid2 divider"><div class="stack-xs"><span class="label-sm muted">Dias de recolha</span><span class="body">${e.dias.join(' · ')}</span></div>
           <div class="stack-xs"><span class="label-sm muted">Mensalidade</span><span class="mono" style="font-size:13px">${money(e.preco)} / mês</span></div></div></section>
         ${p ? `<section class="stack"><h2 class="title">Pagamento ao Recolixo</h2>${faturaCard(p)}</section>` : ''}
+        ${ocorrenciaCard()}
+        ${S.ultimaRecolha ? `<section class="stack"><h2 class="title">Última recolha</h2>
+          <article class="card rowcard"><div class="stack-xs"><h3 class="title tnum">${esc(fmtQuando(S.ultimaRecolha.em))}</h3><p class="body muted">Recolhida por ${esc(e.nome)}</p></div>${badge('Realizada')}</article></section>` : ''}
         <section class="stack"><h2 class="title">Próxima recolha</h2>
           <article class="card rowcard"><div class="stack-xs"><h3 class="title tnum">${esc(nextPickup(e.dias))}</h3><p class="body muted">${esc(e.periodo)} · ${esc(e.nome)}</p></div>${badge('Agendada', 'neutral')}</article></section>
+        ${Backend.session && S.codigo ? `<section class="card rowcard"><div class="stack-xs"><span class="label-sm muted">O seu código de recolha</span><span class="mono" style="font-size:20px;letter-spacing:.12em">${esc(S.codigo)}</span><span class="label-sm muted">Mostre ao motorista para confirmar a recolha.</span></div></section>` : ''}
+        <section class="grid2"><button class="btn ghost" data-act="falha">${icon('report')} Reportar falha</button><button class="btn ghost" data-act="alertas">${icon('notifications_active')} Alertas</button></section>
         ${S.pedidos.length ? `<section class="stack"><h2 class="title">Pedidos de recolha extra</h2>${S.pedidos.slice(-3).reverse().map(p2 =>
           `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(p2.data)}</h3><p class="body muted">${esc(p2.nota || 'Recolha extra')}</p></div>${badge('Pedido enviado', 'warn')}</article>`).join('')}</section>` : ''}`;
     }
@@ -469,6 +486,7 @@
     const main = demoBanner + `<section class="stack"><div class="row"><h1 class="h-md">Resumo de hoje</h1><span class="label-sm muted">${[...new Set(cs.map(c => zonaNome(c.zona)))].slice(0, 2).join(' · ')}</span></div>
       <div class="grid2">${kpi('Condomínios', 'apartment', cs.length)}${kpi('Repasse líquido', 'account_balance_wallet', money(fin.repasse), 'c-secondary')}
         ${kpi('Comissão App (' + Math.round(CONFIG.comissao * 100) + '%)', 'percent', money(fin.comissao))}${kpi('Avaliação', 'star', e.avaliacao.toFixed(1), 'c-tertiary')}</div></section>
+      <section class="card rowcard"><div class="stack-xs"><h2 class="title">Confirmar recolha</h2><p class="body muted">Peça o código ao cliente e tire uma foto dos contentores.</p></div><button class="btn" data-act="confirmar-recolha">${icon('task_alt')} Confirmar</button></section>
       <section class="stack"><div class="row"><h2 class="title">Recolhas agendadas</h2><span class="badge num">${Math.min(3, cs.length)}</span></div>
         <div class="stack-sm">${cs.slice(0, 3).map(c => `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(c.nome)}</h3><p class="body muted">${esc(c.endereco)} · ${c.dias.join(', ')}</p></div>${pStatus(c)}</article>`).join('')}</div></section>
       <section class="stack"><h2 class="title">Repasses via Recolixo</h2>
@@ -590,6 +608,63 @@
           });
         });
     },
+    falha() {
+      if (!S.sub) { toast('Só pode reportar falhas depois de escolher uma empresa'); return; }
+      if (!Backend.session) { toast('Entre com o seu telemóvel para reportar falhas'); return; }
+      const e = empresaById(S.sub.empresaId);
+      openSheet(`<div class="row"><h2 class="h-md">Reportar falha de recolha</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
+        <p class="body muted">${esc(e.nome)} · ${esc(e.dias.join(' · '))}</p>
+        <form class="stack" data-form="falha"><fieldset class="stack-sm" style="border:0;padding:0;margin:0"><legend class="label-sm muted">O que aconteceu?</legend>
+          ${Object.entries(MOTIVOS).map(([v, t], i) => `<label class="card rowcard" style="cursor:pointer"><span class="body">${t}</span><input type="radio" name="motivo" value="${v}" ${i === 0 ? 'checked' : ''}></label>`).join('')}</fieldset>
+          <div class="field"><label for="f-d">Detalhes (opcional)</label><textarea class="input" id="f-d" name="detalhe" rows="3" maxlength="500" placeholder="Ex.: os contentores continuam cheios no portão"></textarea></div>
+          <div class="note">${icon('info')}<p class="label-sm">Ao enviar, o Recolixo retém o repasse de ${esc(e.nome)} deste mês até a recolha ser regularizada.</p></div>
+          <p class="label-sm c-error" id="f-err" hidden></p><button class="btn" type="submit">Enviar e reter repasse</button></form>`);
+    },
+    alertas() {
+      openSheet(`<div class="row"><h2 class="h-md">Alertas WhatsApp e SMS</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
+        <form class="stack" data-form="alertas">
+          <label class="card rowcard" style="cursor:pointer"><div class="stack-xs"><span class="title">WhatsApp</span><span class="body muted">Lembrete na véspera da recolha, às 18:00</span></div><input type="checkbox" name="whats" ${S.avisoWhats !== false ? 'checked' : ''}></label>
+          <label class="card rowcard" style="cursor:pointer"><div class="stack-xs"><span class="title">SMS de cobrança</span><span class="body muted">Link de pagamento quando a fatura vence</span></div><input type="checkbox" name="sms" ${S.avisoSms !== false ? 'checked' : ''}></label>
+          <div class="note">${icon('info')}<p class="label-sm">As suas preferências ficam guardadas, mas o envio de mensagens só começa quando o Recolixo ligar o serviço de mensagens.</p></div>
+          <button class="btn" type="submit">Guardar preferências</button></form>`);
+    },
+    'confirmar-recolha'() {
+      if (!Backend.pro) { toast('Entre com a conta da empresa para confirmar recolhas'); return; }
+      let cli = null, foto = null, busy = false;
+      const paint = root => {
+        root.querySelector('#cr-body').innerHTML = `
+          <div class="field"><label for="cr-c">Código do cliente</label><div class="row" style="gap:var(--g-sm)"><input class="input mono" id="cr-c" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="A1B2C3" value="${cli ? esc(cli.codigo) : ''}" ${cli ? 'readonly' : ''}><button type="button" class="btn ghost" id="cr-v" ${cli ? 'hidden' : ''}>Verificar</button></div></div>
+          ${cli ? `<article class="card rowcard"><div class="stack-xs"><span class="label-sm c-primary">Paragem atual</span><h3 class="title">${esc(cli.nome)}</h3><p class="body muted">${esc(cli.endereco || '')}</p></div>${badge('Código válido')}</article>
+          <div class="field"><label for="cr-f">Foto dos contentores (opcional)</label><input class="input" id="cr-f" type="file" accept="image/*" capture="environment">${foto ? '<span class="label-sm c-primary">Foto pronta a enviar</span>' : ''}</div>
+          <button class="btn" id="cr-ok" ${busy ? 'disabled' : ''}>${icon('task_alt')} Confirmar recolha concluída</button>` : ''}
+          <p class="label-sm c-error" id="cr-err" hidden></p>`;
+      };
+      openSheet(`<div class="row"><h2 class="h-md">Confirmar recolha</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div><div class="stack" id="cr-body"></div>`, root => {
+        paint(root);
+        const err = m => { const x = root.querySelector('#cr-err'); x.textContent = m; x.hidden = !m; };
+        root.addEventListener('click', ev => {
+          if (ev.target.closest('#cr-v')) {
+            const c = root.querySelector('#cr-c').value.trim().toUpperCase(); if (!c) { err('Escreva o código do cliente.'); return; }
+            Backend.verificarCodigo(c).then(r => { cli = Object.assign({ codigo: c }, r); paint(root); }).catch(x => err(x.message));
+          }
+          if (ev.target.closest('#cr-ok') && !busy) {
+            busy = true; err(''); root.querySelector('#cr-ok').disabled = true;
+            Backend.confirmarRecolha(cli.codigo, foto).then(() => { closeSheet(); toast('Recolha confirmada'); }).catch(x => { busy = false; root.querySelector('#cr-ok').disabled = false; err(x.message); });
+          }
+        });
+        root.addEventListener('change', ev => {
+          if (ev.target.id !== 'cr-f' || !ev.target.files[0]) return;
+          const img = new Image(), url = URL.createObjectURL(ev.target.files[0]);
+          img.onload = () => {
+            const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+            c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            URL.revokeObjectURL(url); c.toBlob(b => { foto = b; const l = root.querySelector('#cr-f'); if (l) l.insertAdjacentHTML('afterend', '<span class="label-sm c-primary">Foto pronta a enviar</span>'); }, 'image/jpeg', 0.7);
+          };
+          img.onerror = () => { URL.revokeObjectURL(url); err('Não foi possível ler a foto.'); };
+          img.src = url;
+        });
+      });
+    },
     'sair-pro'() { S.demoPro = false; save(); Backend.proLogout().catch(() => {}).then(() => { location.hash = '#/'; render(); toast('Sessão terminada'); }); },
     'pro-demo'() { S.demoPro = true; save(); render(); },
     'sair-cli'() { Backend.cliLogout().catch(() => {}).then(() => { S = Object.assign({}, DEFAULT_STATE); save(); location.hash = '#/'; login.step = 'tel'; login.tel = ''; login.erro = ''; render(); toast('Sessão terminada'); }); },
@@ -657,6 +732,16 @@
     switch (f.dataset.form) {
       case 'perfil':
         S.nome = d.nome.trim(); S.telefone = d.telefone.trim(); S.endereco = d.endereco.trim(); save(); render(); toast('Perfil guardado'); sync(Backend.saveProfile()); break;
+      case 'falha': {
+        const er = document.getElementById('f-err'), btn = f.querySelector('button[type=submit]'); btn.disabled = true; er.hidden = true;
+        Backend.reportarFalha(d.motivo, d.detalhe).then(r => {
+          S.ocorrencia = { id: r.id, estado: r.estado, motivo: d.motivo, valor_retido: r.valor_retido }; save(); closeSheet(); render();
+          toast(r.estado === 'retido' ? 'Falha enviada; repasse retido' : 'Falha registada');
+        }).catch(x => { btn.disabled = false; er.textContent = x.message; er.hidden = false; });
+        break;
+      }
+      case 'alertas':
+        S.avisoWhats = !!d.whats; S.avisoSms = !!d.sms; save(); closeSheet(); toast('Preferências guardadas'); if (Backend.session) sync(Backend.saveProfile()); break;
       case 'pedido':
         S.pedidos.push({ data: new Date().getDate() + ' ' + MESES[new Date().getMonth()], nota: d.nota.trim() }); save(); if (Backend.session && S.sub) sync(Backend.pedido(S.sub.empresaId, d.nota.trim())); closeSheet(); render(); toast('Pedido enviado à empresa'); break;
       case 'cliente':

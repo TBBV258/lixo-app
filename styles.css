@@ -273,3 +273,5 @@ a.card.link.green:hover { border-color: var(--secondary); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .c-tertiary { color: var(--tertiary); }
 .sticky-foot { position: sticky; bottom: 0; background: var(--surface); padding: var(--g-md) 0 max(var(--g-sm), env(safe-area-inset-bottom)); margin-top: var(--g-sm); }
+.c-error { color: var(--error, #ba1a1a); }
+input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--primary); flex: none; }

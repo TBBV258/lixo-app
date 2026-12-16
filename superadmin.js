@@ -54,15 +54,15 @@
     if (!quiet) $root.innerHTML = '<main><p class="muted">A carregar…</p></main>';
     try {
       const z = await sb.from('zonas').select('id,nome').order('nome');
-      const [r, u, e, rp, h, b, l] = await Promise.all([rpc('admin_resumo'), rpc('admin_utilizadores'), rpc('admin_empresas'), rpc('admin_repasses'), rpc('admin_historico_repasses'), rpc('admin_brochuras'), rpc('admin_registo')]);
-      Object.assign(D, { resumo: r, users: u, emp: e, rep: rp, hist: h, bro: b, log: l, zonas: (z.data || []) });
+      const [r, u, e, rp, h, b, l, oc] = await Promise.all([rpc('admin_resumo'), rpc('admin_utilizadores'), rpc('admin_empresas'), rpc('admin_repasses'), rpc('admin_historico_repasses'), rpc('admin_brochuras'), rpc('admin_registo'), rpc('admin_ocorrencias')]);
+      Object.assign(D, { resumo: r, users: u, emp: e, rep: rp, hist: h, bro: b, log: l, oc: oc, zonas: (z.data || []) });
       if (!Q.zona && D.zonas.length) Q.zona = D.zonas[0].id;
     } catch (x) { $root.innerHTML = `<main><p class="err">${esc(x.message)}</p><div><button class="btn" id="rt">Tentar de novo</button></div></main>`; document.getElementById('rt').onclick = () => loadAll(); return; }
     render();
   }
 
   /* ---------- Estrutura ---------- */
-  const TABS = [['resumo', 'Resumo'], ['users', 'Utilizadores'], ['emp', 'Empresas'], ['qr', 'QR Codes'], ['log', 'Registo']];
+  const TABS = [['resumo', 'Resumo'], ['users', 'Utilizadores'], ['emp', 'Empresas'], ['oc', 'Ocorrências'], ['qr', 'QR Codes'], ['log', 'Registo']];
   function shell(body) {
     const r = D.resumo, demo = r.modo_demo === 'true';
     let cta = '';
@@ -71,7 +71,7 @@
     return `<header class="top"><div class="in"><div class="brand"><div class="mark">${ic('recycling')}</div><b>Recolixo</b><span class="pill" role="status">SuperAdmin</span></div>
       <div class="right">${demo ? `<span class="pill warn" role="status">${ic('science')} Modo Demonstração</span>` : ''}<span class="muted">${esc(me.email)}</span>
       <button class="btn sm" data-act="atualizar">${ic('refresh')}Atualizar</button><button class="btn sm" data-act="sair" aria-label="Terminar sessão">${ic('logout')}</button></div></div>
-      <div class="in t"><div class="tabs" role="tablist" aria-label="Secções SuperAdmin">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>${cta}</div></header>
+      <div class="in t"><div class="tabs" role="tablist" aria-label="Secções SuperAdmin">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${t}${k === 'oc' && Number((D.oc || {}).retidas) > 0 ? ` <span class="pill warn">${Number(D.oc.retidas)}</span>` : ''}</button>`).join('')}</div>${cta}</div></header>
       <main>${body}</main>`;
   }
 
@@ -163,6 +163,23 @@
         <button class="btn pri" data-act="qr-print">${ic('print')}Preparar Brochura para Impressão</button></aside></div>`;
   }
 
+  /* ---------- Ocorrências e retenções ---------- */
+  const MOT = { camiao_nao_passou: 'Camião não passou', incompleta: 'Recolha incompleta', atraso: 'Atraso superior a 4 horas' };
+  function vOc() {
+    const o = D.oc || { itens: [], retidas: 0, total_retido: 0 }, abertas = o.itens.filter(i => i.estado === 'retido'), fechadas = o.itens.filter(i => i.estado !== 'retido');
+    const card = i => `<div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <div class="row" style="justify-content:space-between"><b class="mono">${esc(i.ref)}${i.zona ? ' · ' + esc(i.zona) : ''}</b><span class="pill ${i.estado === 'retido' ? 'warn' : i.estado === 'reembolsado' ? 'bad' : 'ok'}">${{ retido: 'Retido', libertado: 'Libertado', reembolsado: 'Reembolsado', registado: 'Só registo' }[i.estado]}</span></div>
+      <div>${esc(i.cliente)} → <b>${esc(i.empresa)}</b></div>
+      <div><span class="muted">Motivo:</span> ${esc(MOT[i.motivo] || i.motivo)} <span class="muted">(${dt(i.criada_em)})</span></div>
+      ${i.detalhe ? `<div class="muted" style="font-style:italic">“${esc(i.detalhe)}”</div>` : ''}
+      <div class="mono">${money(i.valor_retido)} ${i.estado === 'retido' ? 'retidos' : ''}</div>
+      ${i.estado === 'retido' ? `<div class="row" style="gap:8px"><button class="btn danger" data-act="oc-res" data-id="${i.ord}" data-a="reembolsar">Reembolsar</button><button class="btn pri" data-act="oc-res" data-id="${i.ord}" data-a="libertar">Libertar repasse</button></div>` : ''}</div>`;
+    return `<div class="row" style="justify-content:space-between;margin-bottom:16px"><h2 style="margin:0">Ocorrências e retenções</h2><div class="muted">Total retido: <b class="mono">${money(o.total_retido)}</b></div></div>
+      <div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${abertas.map(card).join('') || '<p class="muted">Sem retenções ativas.</p>'}</div>
+      ${fechadas.length ? `<h3 style="margin:28px 0 12px">Resolvidas e registadas</h3><div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${fechadas.map(card).join('')}</div>` : ''}
+      <p class="muted" style="margin-top:20px">“Reembolsar” marca a fatura como reembolsada e retira-a dos repasses; a devolução do dinheiro ao cliente é feita fora da app (M-Pesa/e-Mola). “Libertar” devolve a fatura aos repasses do mês.</p>`;
+  }
+
   /* ---------- Registo ---------- */
   function vLog() {
     return `<div class="tbl"><div class="hd"><h2>Registo de ações</h2><span class="muted">Últimas 100</span></div><div class="scroll"><table><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Alvo</th><th>Detalhe</th></tr></thead><tbody>${D.log.map(l => `<tr><td class="mono">${dt(l.criado_em)}</td><td>${esc(l.admin || '—')}</td><td>${esc(l.acao)}</td><td class="muted">${esc(l.alvo || '')}</td><td class="muted">${esc(l.detalhe || '')}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Ainda sem ações registadas</td></tr>'}</tbody></table></div></div>`;
@@ -170,7 +187,7 @@
 
   function render() {
     const keep = document.activeElement && document.activeElement.id, pos = document.activeElement && document.activeElement.selectionStart;
-    $root.innerHTML = shell({ resumo: vResumo, users: vUsers, emp: vEmp, qr: vQR, log: vLog }[tab]());
+    $root.innerHTML = shell({ resumo: vResumo, users: vUsers, emp: vEmp, oc: vOc, qr: vQR, log: vLog }[tab]());
     if (keep) { const el = document.getElementById(keep); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* select */ } } }
     renderModal();
   }
@@ -238,6 +255,7 @@
     sair: () => sb.auth.signOut().then(() => { me = null; viewLogin(); }),
     susp: t => act('admin_set_suspenso', { p_user: t.dataset.id, p_suspenso: t.dataset.v === 'true' }, t.dataset.v === 'true' ? 'Utilizador suspenso' : 'Utilizador reativado', t.dataset.v === 'true' ? 'Suspender esta conta? Deixa de poder pagar ou subscrever.' : null),
     sa: t => act('admin_set_superadmin', { p_user: t.dataset.id, p_on: t.dataset.v === 'true' }, 'Permissões atualizadas', t.dataset.v === 'true' ? 'Dar acesso total de superadmin a esta conta?' : 'Retirar o acesso de superadmin?'),
+    'oc-res': t => act('admin_resolver_ocorrencia', { p_id: Number(t.dataset.id), p_acao: t.dataset.a }, t.dataset.a === 'libertar' ? 'Repasse libertado' : 'Fatura reembolsada', t.dataset.a === 'libertar' ? 'Libertar o repasse à empresa?' : 'Reembolsar o cliente? A fatura sai dos repasses; a devolução do dinheiro é feita fora da app.'),
     'emp-ativa': t => act('admin_set_empresa_ativa', { p_empresa: Number(t.dataset.e), p_ativa: t.dataset.v === 'true' }, 'Empresa atualizada', t.dataset.v === 'false' ? 'Suspender a empresa? Deixa de aparecer aos clientes.' : null),
     'rm-membro': t => act('admin_remover_membro', { p_user: t.dataset.id, p_empresa: Number(t.dataset.e) }, 'Conta removida da empresa', 'Remover esta conta da empresa?'),
     'rm-conta': t => act('admin_remover_conta', { p_conta: Number(t.dataset.id) }, 'Conta de destino removida', 'Remover esta conta de destino?'),

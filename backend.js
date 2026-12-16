@@ -45,18 +45,24 @@ const Backend = (function () {
   B.hydrate = async function () {
     if (!B.session || (B.user && !B.user.is_anonymous && B.pro)) return;
     const S = getS(), uid = B.user.id;
-    const p = await sb.from('perfis').select('*').eq('id', uid).maybeSingle();
+    let p = await sb.from('perfis').select('*').eq('id', uid).maybeSingle();
     if (p.error) throw p.error;
+    if (!p.data && S.zona) { await B.saveProfile(); p = await sb.from('perfis').select('*').eq('id', uid).maybeSingle(); }
     if (p.data) {
+      S.codigo = p.data.codigo || ''; S.avisoWhats = p.data.aviso_whatsapp !== false; S.avisoSms = p.data.aviso_sms !== false;
       S.nome = p.data.nome; S.telefone = p.data.telefone; S.endereco = p.data.endereco;
       S.zona = p.data.zona_id || S.zona; S.origem = p.data.origem || S.origem;
       if (p.data.lat != null) S.latlng = [p.data.lat, p.data.lng];
-    } else if (S.zona) { await B.saveProfile(); }
-    const [s, f] = await Promise.all([
+    }
+    const [s, f, rc, oc] = await Promise.all([
       sb.from('subscricoes').select('empresa_id,desde').eq('cliente_id', uid).eq('estado', 'ativa').maybeSingle(),
-      sb.from('faturas').select('*').eq('cliente_id', uid).neq('estado', 'cancelada').order('id')
+      sb.from('faturas').select('*').eq('cliente_id', uid).neq('estado', 'cancelada').order('id'),
+      sb.from('recolhas').select('criada_em,empresa_id').eq('cliente_id', uid).order('id', { ascending: false }).limit(1),
+      sb.from('ocorrencias').select('id,estado,motivo,valor_retido,criada_em').eq('cliente_id', uid).order('id', { ascending: false }).limit(1)
     ]);
     if (s.error) throw s.error; if (f.error) throw f.error;
+    S.ultimaRecolha = rc.data && rc.data[0] ? { em: rc.data[0].criada_em, empresaId: rc.data[0].empresa_id } : null;
+    S.ocorrencia = oc.data && oc.data[0] ? oc.data[0] : null;
     S.sub = s.data ? { empresaId: s.data.empresa_id, desde: s.data.desde } : null;
     S.faturas = f.data.map(mapFatura);
     persist();
@@ -66,7 +72,7 @@ const Backend = (function () {
     if (!B.session) return;
     const S = getS();
     const row = { id: B.user.id, nome: S.nome || '', telefone: S.telefone || '', endereco: S.endereco || '', zona_id: S.zona || null,
-      lat: S.latlng ? S.latlng[0] : null, lng: S.latlng ? S.latlng[1] : null, origem: S.origem || null, brochura: S.brochura || null, atualizado_em: new Date().toISOString() };
+      lat: S.latlng ? S.latlng[0] : null, lng: S.latlng ? S.latlng[1] : null, origem: S.origem || null, brochura: S.brochura || null, aviso_whatsapp: S.avisoWhats !== false, aviso_sms: S.avisoSms !== false, atualizado_em: new Date().toISOString() };
     const r = await sb.from('perfis').upsert(row);
     if (r.error) throw r.error;
   };
@@ -87,6 +93,11 @@ const Backend = (function () {
   B.avaliar = async function (empresaId, estrelas) {
     const r = await sb.from('avaliacoes').insert({ cliente_id: B.user.id, empresa_id: empresaId, estrelas });
     if (r.error) throw r.error;
+  };
+  B.reportarFalha = async function (motivo, detalhe) {
+    const r = await sb.rpc('reportar_falha', { p_motivo: motivo, p_detalhe: detalhe || null });
+    if (r.error) throw new Error(r.error.message);
+    return r.data;
   };
   B.qr = async function (zona, brochura) { if (sb) { await sb.from('qr_leituras').insert({ zona_id: zona, brochura: brochura || null }); } };
 
@@ -124,6 +135,24 @@ const Backend = (function () {
       veiculos: (v.data || []).map(x => ({ id: x.id, placa: x.placa, tipo: x.tipo, capacidade: x.capacidade, status: x.estado })),
       rotas: (r.data || []).map(x => ({ id: x.id, nome: x.nome, zonas: x.zonas, dias: x.dias, hora: String(x.hora).slice(0, 5), placa: x.placa, ativa: x.ativa }))
     };
+  };
+
+  // Motorista / administrador da empresa
+  B.verificarCodigo = async function (codigo) {
+    const r = await sb.rpc('verificar_codigo', { p_codigo: codigo });
+    if (r.error) throw new Error(r.error.message);
+    return r.data;
+  };
+  B.confirmarRecolha = async function (codigo, blob) {
+    let path = null;
+    if (blob) {
+      path = B.pro.empresa.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+      const up = await sb.storage.from('provas').upload(path, blob, { contentType: 'image/jpeg' });
+      if (up.error) throw new Error('Não foi possível enviar a foto: ' + up.error.message);
+    }
+    const r = await sb.rpc('confirmar_recolha', { p_codigo: codigo, p_foto: path });
+    if (r.error) throw new Error(r.error.message);
+    return r.data;
   };
 
   B.proLogin = async function (email, password) {

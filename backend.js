@@ -7,7 +7,7 @@ const Backend = (function () {
   const METODO = { mpesa: 'M-Pesa', emola: 'e-Mola' };
 
   let sb = null, getS = () => ({}), persist = () => {};
-  const B = { catalog: false, session: false, user: null, pro: null, error: null };
+  const B = { catalog: false, session: false, user: null, pro: null, error: null, mode: 'ambos' };
 
   const refLabel = r => { const p = String(r).split('-'); return MESES[Number(p[1]) - 1] + ' ' + p[0]; };
   const venceLabel = d => d ? d.slice(8, 10) + ' ' + MESES[Number(d.slice(5, 7)) - 1] : '';
@@ -134,9 +134,24 @@ const Backend = (function () {
   B.proLogout = async function () {
     B.pro = null;
     await sb.auth.signOut();
-    B.session = false;
-    try { await ensureSession(); await B.hydrate(); } catch (e) { /* offline */ }
+    B.session = false; B.user = null;
+    if (B.mode === 'ambos') { try { await ensureSession(); await B.hydrate(); } catch (e) { /* offline */ } }
   };
+
+  // Cliente: login por telemóvel + código SMS (requer um fornecedor de SMS configurado no Supabase Auth > Phone)
+  const e164 = tel => '+258' + String(tel).replace(/\D/g, '');
+  B.smsSend = async function (tel) {
+    const r = await sb.auth.signInWithOtp({ phone: e164(tel) });
+    if (r.error) throw new Error(r.error.message);
+  };
+  B.smsVerify = async function (tel, code) {
+    const r = await sb.auth.verifyOtp({ phone: e164(tel), token: String(code).trim(), type: 'sms' });
+    if (r.error) throw new Error('Código incorreto ou expirado');
+    B.user = r.data.user; B.session = true;
+    await B.hydrate();
+  };
+  B.skipSms = async function () { await ensureSession(); await B.hydrate(); }; // modo de demonstração (sessão anónima)
+  B.cliLogout = async function () { await sb.auth.signOut(); B.session = false; B.user = null; };
   B.addVeiculo = async function (v) {
     const r = await sb.from('veiculos').insert({ empresa_id: B.pro.empresa.id, placa: v.placa, tipo: v.tipo, capacidade: v.capacidade });
     if (r.error) throw r.error; await B.loadPro();
@@ -146,13 +161,23 @@ const Backend = (function () {
     if (r.error) throw r.error; await B.loadPro();
   };
 
-  B.init = async function (stateGetter, save) {
-    getS = stateGetter; persist = save;
+  B.init = async function (stateGetter, save, mode) {
+    getS = stateGetter; persist = save; B.mode = mode || 'ambos';
     try {
       if (!window.supabase) throw new Error('supabase-js não carregou');
       sb = window.supabase.createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
       await loadCatalog();
-      try { await ensureSession(); await B.hydrate(); await B.loadPro(); }
+      try {
+        if (B.mode === 'ambos') { await ensureSession(); await B.hydrate(); await B.loadPro(); }
+        else { // apps separadas: só reutiliza uma sessão já existente; o login é feito no ecrã de entrada
+          const { data: { session } } = await sb.auth.getSession();
+          if (session) {
+            B.user = session.user; B.session = true;
+            if (B.mode === 'recolhedor') { if (B.user.is_anonymous) { await sb.auth.signOut(); B.session = false; B.user = null; } else await B.loadPro(); }
+            else await B.hydrate();
+          }
+        }
+      }
       catch (e) { B.error = e; } // catálogo online, mas sem sessão (ex.: logins anónimos desativados)
       return true;
     } catch (e) { B.error = e; return false; }

@@ -1,0 +1,11 @@
+{
+  "name": "Recolixo Recolhedor",
+  "short_name": "Recolhedor",
+  "description": "App para empresas de recolha",
+  "start_url": "./recolhedor.html",
+  "display": "standalone",
+  "background_color": "#FBF8FF",
+  "theme_color": "#006D30",
+  "lang": "pt",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

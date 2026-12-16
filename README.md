@@ -21,3 +21,12 @@ Sem build: abrir `index.html` ou `python3 -m http.server`. Estado guardado em `l
 - Pagamentos **simulados** (nenhum valor é cobrado). Falta integrar M-Pesa/e-Mola e cartão no backend.
 - Dados (empresas, clientes, veículos, zonas) são de demonstração em `data.js`.
 - Para App Store / Play Store: embrulhar com Capacitor e embarcar as fontes localmente.
+
+## Duas apps
+
+- **App Cliente** — `index.html` (QR `index.html?zona=<zona>`): login por telemóvel + código SMS, escolha da empresa, pagamento da mensalidade.
+- **App Recolhedor** — `recolhedor.html`: conta da empresa (email + palavra-passe), dashboard, clientes, rotas e veículos.
+
+As duas partilham `data.js`, `backend.js`, `app.js` e `styles.css`; o modo vem de `window.RECOLIXO_APP` em cada HTML.
+
+**SMS:** ligue um fornecedor em Supabase → Authentication → Sign In / Providers → Phone. Depois ponha `smsObrigatorio: true` em `data.js` para remover o "Continuar sem código (modo de demonstração)".

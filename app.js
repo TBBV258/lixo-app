@@ -1,6 +1,7 @@
 /* Recolixo — app (JS puro, sem build). Rotas por hash, estado em localStorage. */
 (function () {
   'use strict';
+  const MODE = window.RECOLIXO_APP || 'ambos'; // 'cliente' | 'recolhedor' | 'ambos'
 
   /* ============ Estado ============ */
   const KEY = 'recolixo.v1';
@@ -101,7 +102,45 @@
       ${secondary ? `<button class="icon-btn sm" aria-label="${secondary.label}" data-act="${secondary.act}">${icon(secondary.icon)}</button>` : ''}
     </div></div>`;
   }
-  function switchBtn() { return `<button class="icon-btn" aria-label="Trocar perfil" data-go="#/">${icon('swap_horiz')}</button>`; }
+  function switchBtn() {
+    if (MODE === 'cliente') return Backend.ready() ? `<button class="icon-btn" aria-label="Terminar sessão" data-act="sair-cli">${icon('logout')}</button>` : '';
+    if (MODE === 'recolhedor') return `<button class="icon-btn" aria-label="Terminar sessão" data-act="sair-pro">${icon('logout')}</button>`;
+    return `<button class="icon-btn" aria-label="Trocar perfil" data-go="#/">${icon('swap_horiz')}</button>`;
+  }
+
+  /* ============ Arranque, login do cliente (SMS) e da empresa ============ */
+  let booted = false;
+  const login = { step: 'tel', tel: '', erro: '', busy: false };
+  const OUTRA = { cliente: ['recolhedor.html', 'É uma empresa de recolha? Abra a App Recolhedor'], recolhedor: ['./', 'É cliente? Abra a App Cliente'] };
+  const outraApp = () => OUTRA[MODE] ? `<a class="label-sm c-primary" href="${OUTRA[MODE][0]}">${OUTRA[MODE][1]}</a>` : '';
+  const brand = (sub) => `<div class="brand"><div class="avatar lg">${icon('recycling', '')}</div><div><span class="title">Recolixo</span><span class="label-sm muted">${sub}</span></div></div>`;
+  function viewSplash() { return { cls: 'app', html: `<div class="view" style="align-items:center;justify-content:center">${brand(MODE === 'recolhedor' ? 'App Recolhedor' : 'Maputo · Moçambique')}</div>` }; }
+  function viewLogin() {
+    const tel = login.step === 'tel';
+    return { cls: 'app', html: `<div class="view" style="padding:var(--section) var(--margin);gap:var(--section);justify-content:space-between">
+      <header class="row">${brand('Maputo · Moçambique')}${S.origem === 'QR' ? badge('Via QR Code') : ''}</header>
+      <main class="stack" style="gap:var(--section);margin:auto 0">
+        <section class="stack-sm"><h1 class="display">${tel ? 'Entre com o seu telemóvel' : 'Introduza o código'}</h1>
+          <p class="body-lg muted">${tel ? 'Enviamos um código por SMS para confirmar o seu número.' : 'Enviámos um código por SMS para +258 ' + esc(login.tel) + '.'}</p></section>
+        ${tel ? `<form class="stack" data-form="sms-send"><div class="field"><label for="sm-t">Número de telemóvel</label><input class="input mono" id="sm-t" name="tel" inputmode="numeric" autocomplete="tel-national" placeholder="84 123 4567" maxlength="11" value="${esc(login.tel)}" required></div>
+          <span class="err label-sm" style="color:var(--error)" ${login.erro ? '' : 'hidden'}>${esc(login.erro)}</span><button class="btn" type="submit" ${login.busy ? 'disabled' : ''}>${login.busy ? 'A enviar…' : 'Enviar código'}</button></form>`
+        : `<form class="stack" data-form="sms-verify"><div class="field"><label for="sm-c">Código de 6 dígitos</label><input class="input mono" id="sm-c" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" required></div>
+          <span class="err label-sm" style="color:var(--error)" ${login.erro ? '' : 'hidden'}>${esc(login.erro)}</span><button class="btn" type="submit" ${login.busy ? 'disabled' : ''}>${login.busy ? 'A confirmar…' : 'Confirmar'}</button>
+          <button class="btn ghost" type="button" data-act="sms-voltar">Mudar o número</button></form>`}
+        ${CONFIG.smsObrigatorio ? '' : `<button class="btn ghost" data-act="sms-skip">Continuar sem código (modo de demonstração)</button>`}
+      </main><footer class="row divider">${outraApp()}</footer></div>` };
+  }
+  function viewProLogin() {
+    return { cls: 'app', html: `<div class="view" style="padding:var(--section) var(--margin);gap:var(--section);justify-content:space-between">
+      <header class="row">${brand('App Recolhedor')}</header>
+      <main class="stack" style="gap:var(--section);margin:auto 0">
+        <section class="stack-sm"><h1 class="display">Entre na conta da empresa</h1><p class="body-lg muted">Para administradores e motoristas de empresas de recolha aprovadas pelo Recolixo.</p></section>
+        <form class="stack" data-form="pro-login"><div class="field"><label for="pl-e">Email</label><input class="input" id="pl-e" name="email" type="email" required autocomplete="username"></div>
+        <div class="field"><label for="pl-p">Palavra-passe</label><input class="input" id="pl-p" name="password" type="password" required autocomplete="current-password"></div>
+        <span class="err label-sm" id="pl-err" style="color:var(--error)" hidden></span><button class="btn" type="submit">Entrar</button></form>
+        <button class="btn ghost" data-act="pro-demo">Ver demonstração</button>
+      </main><footer class="row divider">${outraApp()}</footer></div>` };
+  }
 
   /* ============ Vistas: entrada ============ */
   function viewEntrada() {
@@ -487,7 +526,17 @@
   /* ============ Router ============ */
   function route() {
     const p = (location.hash.replace(/^#\/?/, '') || '').split('/');
-    const [area, sec, a, b] = p;
+    let [area, sec, a, b] = p;
+    if (MODE !== 'ambos') {
+      if (!booted) return viewSplash();
+      if (MODE === 'cliente') {
+        if (Backend.ready() && !Backend.session && !S.loginSkip) return viewLogin();
+        if (area !== 'cliente') { area = 'cliente'; sec = S.sub ? 'inicio' : 'empresas'; }
+      } else {
+        if (Backend.ready() && !Backend.pro && !S.demoPro) return viewProLogin();
+        area = 'provedor';
+      }
+    }
     if (area === 'cliente') {
       if (sec === 'pagar') return viewPagar(a, b);
       return ({ inicio: viewClienteInicio, empresas: viewClienteEmpresas, faturas: viewClienteFaturas, perfil: viewClientePerfil }[sec] || viewClienteInicio)();
@@ -500,7 +549,7 @@
   function render() {
     const v = route();
     $app.className = v.cls; $app.innerHTML = v.html;
-    document.title = 'Recolixo — ' + (location.hash.includes('provedor') ? 'Empresa de recolha' : location.hash.includes('cliente') ? 'Cliente' : 'Recolha de lixo na sua zona');
+    document.title = MODE === 'recolhedor' ? 'Recolixo Recolhedor' : MODE === 'cliente' ? 'Recolixo — Recolha de lixo na sua zona' : 'Recolixo — ' + (location.hash.includes('provedor') ? 'Empresa de recolha' : location.hash.includes('cliente') ? 'Cliente' : 'Recolha de lixo na sua zona');
   }
   let keepSheet = false;
   window.addEventListener('hashchange', () => { if (!keepSheet) closeSheet(); keepSheet = false; render(); window.scrollTo(0, 0); });
@@ -541,7 +590,11 @@
           });
         });
     },
-    'sair-pro'() { Backend.proLogout().then(() => { location.hash = '#/'; render(); toast('Sessão terminada'); }); },
+    'sair-pro'() { S.demoPro = false; save(); Backend.proLogout().catch(() => {}).then(() => { location.hash = '#/'; render(); toast('Sessão terminada'); }); },
+    'pro-demo'() { S.demoPro = true; save(); render(); },
+    'sair-cli'() { Backend.cliLogout().catch(() => {}).then(() => { S = Object.assign({}, DEFAULT_STATE); save(); location.hash = '#/'; login.step = 'tel'; login.tel = ''; login.erro = ''; render(); toast('Sessão terminada'); }); },
+    'sms-skip'() { S.loginSkip = true; save(); Backend.skipSms().catch(() => {}).then(() => { render(); }); render(); },
+    'sms-voltar'() { login.step = 'tel'; login.erro = ''; render(); },
     'pro-login'() {
       openSheet(`<div class="row"><h2 class="h-md">Conta da empresa</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
         <form class="stack" data-form="pro-login"><div class="field"><label for="pl-e">Email</label><input class="input" id="pl-e" name="email" type="email" required autocomplete="username"></div>
@@ -550,7 +603,7 @@
     },
     'novo-cliente'() {
       if (Backend.pro) { // clientes chegam pelo app: partilhar o link/QR da zona
-        const base = location.origin + location.pathname;
+        const base = location.origin + location.pathname.replace(/[^/]*$/, '');
         openSheet(`<div class="row"><h2 class="h-md">Convidar clientes</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
           <p class="body muted">Os clientes registam-se pela app. Use um link por zona nas brochuras de QR code.</p>
           <div class="stack-sm">${ZONAS.map(z => `<div class="card"><span class="label-lg">${esc(z.nome)}</span><span class="mono muted" style="word-break:break-all">${esc(base)}?zona=${esc(z.id)}</span></div>`).join('')}</div>`);
@@ -608,6 +661,19 @@
         S.pedidos.push({ data: new Date().getDate() + ' ' + MESES[new Date().getMonth()], nota: d.nota.trim() }); save(); if (Backend.session && S.sub) sync(Backend.pedido(S.sub.empresaId, d.nota.trim())); closeSheet(); render(); toast('Pedido enviado à empresa'); break;
       case 'cliente':
         S.clientesExtra.push({ id: uid('c'), nome: d.nome.trim(), endereco: d.endereco.trim(), zona: d.zona, dias: empresaById(CONFIG.providerId).dias, valor: empresaById(CONFIG.providerId).preco, pago: false }); save(); closeSheet(); render(); toast('Cliente adicionado'); break;
+      case 'sms-send': {
+        const tel = d.tel.replace(/\D/g, '');
+        if (!/^8[2-7]\d{7}$/.test(tel)) { login.tel = d.tel; login.erro = 'Número inválido. Use 9 dígitos, por exemplo 84 123 4567.'; render(); return; }
+        login.tel = tel; login.erro = ''; login.busy = true; render();
+        Backend.smsSend(tel).then(() => { login.busy = false; login.step = 'code'; render(); })
+          .catch(x => { login.busy = false; login.erro = /provider|sms|phone/i.test(x.message) ? 'O envio de SMS ainda não está activo. Use "Continuar sem código" por agora.' : x.message; render(); });
+        break;
+      }
+      case 'sms-verify':
+        login.busy = true; login.erro = ''; render();
+        Backend.smsVerify(login.tel, d.code).then(() => { S.telefone = login.tel; S.loginSkip = false; login.busy = false; save(); sync(Backend.saveProfile()); render(); })
+          .catch(x => { login.busy = false; login.erro = x.message; render(); });
+        break;
       case 'pro-login': {
         const er = document.getElementById('pl-err'); er.hidden = true;
         Backend.proLogin(d.email.trim(), d.password).then(() => { closeSheet(); render(); toast('Sessão iniciada'); }).catch(x => { er.textContent = x.message; er.hidden = false; });
@@ -626,8 +692,10 @@
   });
 
   render();
-  Backend.init(() => S, save).then(ok => {
-    if (!ok) return;
+  if (MODE !== 'ambos') setTimeout(() => { if (!booted) { booted = true; render(); } }, 4000); // sem rede: segue em modo local
+  Backend.init(() => S, save, MODE).then(ok => {
+    booted = true;
+    if (!ok) { if (MODE !== 'ambos') render(); return; }
     if (S.origem === 'QR' && S.zona && !S.qrLogged && Backend.session) { S.qrLogged = true; save(); sync(Backend.qr(S.zona)); }
     if (!sheetEl) render();
   });

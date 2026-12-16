@@ -4,6 +4,7 @@ const CONFIG = {
   cidade: 'Maputo',
   comissao: 0.10, // comissão do Recolixo sobre cada pagamento
   moeda: 'MZN',
+  smsObrigatorio: false, // passe a true quando o fornecedor de SMS estiver configurado no Supabase: remove o 'continuar sem código'
   providerId: 1   // empresa usada na vista "Empresa de Recolha" (demo)
 };
 

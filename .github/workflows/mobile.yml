@@ -20,7 +20,7 @@ jobs:
       - name: Capacitor
         run: |
           npm init -y >/dev/null
-          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/geolocation@6
           npx cap add android
           mkdir -p assets && cp mobile/assets/*.png assets/
           npx @capacitor/assets@3 generate --android || echo "ícones por defeito"

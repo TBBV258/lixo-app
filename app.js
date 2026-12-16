@@ -425,12 +425,24 @@
         const c = e.target.closest('.chip'); if (!c) return;
         const z = zonaById(c.dataset.z); setZona(z.id, [z.lat, z.lng], true);
       });
-      root.querySelector('#gps').addEventListener('click', () => {
-        if (!navigator.geolocation) { toast('GPS indisponível neste dispositivo'); return; }
-        navigator.geolocation.getCurrentPosition(p => {
-          const ll = [p.coords.latitude, p.coords.longitude], z = zonaMaisPerto(ll[0], ll[1]);
-          setZona(z ? z.id : null, ll, true);
-        }, () => toast('Não foi possível obter a localização'), { enableHighAccuracy: true, timeout: 8000 });
+      root.querySelector('#gps').addEventListener('click', async ev => {
+        const btn = ev.currentTarget, lbl = btn.innerHTML;
+        const fim = ll => { btn.disabled = false; btn.innerHTML = lbl; if (!ll) return; const z = zonaMaisPerto(ll[0], ll[1]); setZona(z ? z.id : null, ll, true); if (!z) toast('Fora da área coberta; escolha a zona mais próxima'); };
+        const erro = m => { btn.disabled = false; btn.innerHTML = lbl; toast(m); };
+        btn.disabled = true; btn.textContent = 'A obter localização…';
+        const cap = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+        try {
+          if (cap) { // app instalada: pede a permissão do Android
+            const perm = await cap.requestPermissions();
+            if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') { erro('Permissão de localização recusada. Ative-a nas definições da app ou escolha a zona.'); return; }
+            const p = await cap.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 });
+            fim([p.coords.latitude, p.coords.longitude]); return;
+          }
+        } catch (x) { erro('Não foi possível obter a localização. Ligue o GPS ou escolha a zona.'); return; }
+        if (!navigator.geolocation) { erro('GPS indisponível neste dispositivo. Escolha a zona.'); return; }
+        navigator.geolocation.getCurrentPosition(p => fim([p.coords.latitude, p.coords.longitude]),
+          e2 => erro(e2 && e2.code === 1 ? 'Permissão de localização recusada. Autorize no navegador ou escolha a zona.' : 'Não foi possível obter a localização. Escolha a zona.'),
+          { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
       });
       root.querySelector('#m-ok').addEventListener('click', () => {
         if (!sel.zona) { toast('Escolha uma zona ou toque no mapa'); return; }
@@ -618,13 +630,19 @@
           });
         });
     },
+    'entrar-sms'() { closeSheet(); S.loginSkip = false; save(); login.step = 'tel'; login.erro = ''; render(); },
     'conf-recolha'() {
       const r = S.ultimaRecolha; if (!r || !Backend.session) return;
       Backend.confirmarMinhaRecolha(r.id).then(() => { r.conf = new Date().toISOString(); save(); render(); toast('Recolha confirmada. Obrigado!'); }).catch(x => toast(x.message));
     },
     falha() {
       if (!S.sub) { toast('Só pode reportar falhas depois de escolher uma empresa'); return; }
-      if (!Backend.session) { toast('Entre com o seu telemóvel para reportar falhas'); return; }
+      if (!Backend.session) {
+        openSheet(`<div class="row"><h2 class="h-md">Reportar falha</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
+          <div class="note">${icon('info')}<p class="label-sm">Para reportar uma falha precisa de ter sessão iniciada com o seu telemóvel (código SMS), para o Recolixo reter o repasse da sua fatura.</p></div>
+          ${Backend.ready() ? '<button class="btn" data-act="entrar-sms">Entrar com o telemóvel</button>' : '<p class="label-sm muted">Sem ligação ao Recolixo neste momento. Tente novamente quando tiver internet.</p>'}`);
+        return;
+      }
       const e = empresaById(S.sub.empresaId);
       openSheet(`<div class="row"><h2 class="h-md">Reportar falha de recolha</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
         <p class="body muted">${esc(e.nome)} · ${esc(e.dias.join(' · '))}</p>

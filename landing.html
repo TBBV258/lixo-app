@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="pt-MZ">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.classList.add('js')</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Recolixo — recolha de lixo em Maputo, marcada no telemóvel</title>
+<meta name="description" content="Leia o QR da brochura, marque a sua casa e escolha a empresa de recolha da sua zona. Pague na app; o Recolixo repassa à empresa e confirma cada recolha.">
+<meta name="theme-color" content="#efe9df">
+<meta property="og:title" content="Recolixo — recolha de lixo em Maputo">
+<meta property="og:description" content="QR no portão, empresa da sua zona, pagamento na app e recolha confirmada nas duas pontas.">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/lenis@1.3.11/dist/lenis.css">
+<style>
+:root {
+  --paper: #efe9df;
+  --paper-2: #e6dfd2;
+  --card: #f6f2ea;
+  --ink: #0d1511;
+  --ink-soft: rgba(13, 21, 17, .62);
+  --line: rgba(13, 21, 17, .14);
+  --accent: #0b7a3a;
+  --accent-on-dark: #43d17e;
+  --night: #07100b;
+  --sea: #dfe6df;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --serif: 'Instrument Serif', 'Times New Roman', serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --out: cubic-bezier(.16, 1, .3, 1);
+  --pad: clamp(20px, 4vw, 56px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { background: var(--paper); color: var(--ink); margin: 0; overflow-x: clip; }
+body { font-family: var(--font); font-size: 17px; line-height: 1.55; letter-spacing: -.01em; -webkit-font-smoothing: antialiased; }
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+em.serif { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.01em; color: var(--accent); }
+.mono { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.soft { color: var(--ink-soft); }
+.wrap { padding-inline: var(--pad); max-width: 1480px; margin-inline: auto; }
+
+/* nav: white + difference, so it reads on paper and on night */
+.nav { position: fixed; inset: 0 0 auto; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px var(--pad); color: #fff; mix-blend-mode: difference; }
+.nav__brand { font-weight: 700; font-size: 19px; letter-spacing: -.03em; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+.nav__brand i { width: 10px; height: 10px; border-radius: 50%; background: #fff; display: block; }
+.nav__links { display: flex; gap: 28px; }
+.nav__links a, .nav__cta { text-decoration: none; font-size: 14px; font-weight: 500; }
+.nav__cta { border: 1px solid rgba(255,255,255,.7); border-radius: 999px; padding: 9px 18px; transition: background .2s var(--out), color .2s var(--out); }
+.nav__cta:hover { background: #fff; color: #000; }
+@media (max-width: 720px) { .nav__links { display: none; } }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 26px; border-radius: 999px; font: 600 16px/1 var(--font); letter-spacing: -.01em; text-decoration: none; border: 1px solid transparent; cursor: pointer; transition: transform .25s var(--out), background .2s, color .2s; }
+.btn:hover { transform: translateY(-2px); }
+.btn--solid { background: var(--ink); color: var(--paper); }
+.btn--ghost { border-color: var(--line); background: transparent; color: var(--ink); }
+.btn--ghost:hover { background: rgba(13,21,17,.06); }
+.btn--accent { background: var(--accent-on-dark); color: var(--night); }
+.btn--line-dark { border-color: rgba(255,255,255,.28); color: #fff; }
+.btn--line-dark:hover { background: rgba(255,255,255,.08); }
+
+/* hero */
+.hero { min-height: 100svh; position: relative; display: grid; align-content: end; padding: 120px 0 clamp(28px, 5vh, 56px); }
+.hero__grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr); gap: clamp(24px, 5vw, 80px); align-items: end; }
+.hero h1 { font-size: clamp(46px, 8.2vw, 118px); line-height: .94; letter-spacing: -.045em; font-weight: 700; margin: 18px 0 28px; }
+.hero h1 em.serif { font-size: 1.04em; }
+.hero p.lead { max-width: 33em; font-size: clamp(17px, 1.5vw, 20px); color: var(--ink-soft); margin: 0 0 32px; }
+.hero__cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.hero__top { position: absolute; top: 92px; left: 0; right: 0; }
+.hero__top .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.brochure { justify-self: end; width: min(100%, 360px); background: var(--card); border-radius: 28px; padding: 22px 22px 18px; transform: rotate(-3deg); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 1px 0 var(--line), 0 24px 40px -28px rgba(13,21,17,.35); }
+.brochure__qr { aspect-ratio: 1; width: 100%; background: #fff; border-radius: 6px; padding: 14px; }
+.brochure__qr svg { width: 100%; height: 100%; }
+.brochure__cap { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.brochure__title { font-weight: 700; font-size: 20px; letter-spacing: -.03em; margin: 14px 0 0; line-height: 1.1; }
+@media (max-width: 860px) {
+  .hero__grid { grid-template-columns: 1fr; }
+  .brochure { justify-self: start; width: min(78%, 300px); margin-top: 8px; transform: rotate(-2deg); }
+  .hero { padding-top: 140px; }
+}
+
+/* the route stage */
+.stage { position: relative; }
+.stage__pin { position: sticky; top: 0; height: 100svh; overflow: hidden; display: grid; grid-template-columns: minmax(300px, 36%) 1fr; align-items: center; gap: clamp(16px, 3vw, 48px); padding: 84px var(--pad) 32px; max-width: 1480px; margin-inline: auto; }
+.stage__copy { position: relative; z-index: 2; }
+.stage__eyebrow { color: var(--accent); }
+.stage h2 { font-size: clamp(34px, 5vw, 64px); line-height: .98; letter-spacing: -.04em; font-weight: 700; margin: 14px 0 26px; }
+.step { min-height: 168px; }
+.step__num { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; color: var(--accent); }
+.step__title { font-size: clamp(24px, 2.6vw, 34px); letter-spacing: -.035em; line-height: 1.05; margin: 8px 0 10px; font-weight: 700; }
+.step__body { color: var(--ink-soft); margin: 0; max-width: 28em; }
+.bars { display: flex; gap: 6px; margin: 22px 0 18px; }
+.bars i { height: 3px; flex: 1; max-width: 56px; border-radius: 3px; background: var(--line); position: relative; overflow: hidden; }
+.bars i b { position: absolute; inset: 0; background: var(--accent); transform-origin: left; transform: scaleX(0); display: block; }
+.readout { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; opacity: .8; margin: 0; }
+.readout dt { color: var(--ink-soft); }
+.readout dd { margin: 0; }
+.map { position: relative; width: 100%; height: min(78svh, 720px); }
+.map svg { width: 100%; height: 100%; -webkit-mask-image: radial-gradient(ellipse 80% 78% at 55% 50%, #000 58%, transparent 100%); mask-image: radial-gradient(ellipse 80% 78% at 55% 50%, #000 58%, transparent 100%); }
+.map .sea { fill: var(--sea); }
+.map .coast { fill: none; stroke: rgba(13,21,17,.22); stroke-width: 1.5; }
+.map .street { stroke: rgba(13,21,17,.09); stroke-width: 1; }
+.map .ghost { fill: none; stroke: rgba(13,21,17,.2); stroke-width: 1.5; stroke-dasharray: 3 6; }
+.map .leg { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.map .leg--ink { stroke: var(--ink); }
+.map .node { fill: var(--paper); stroke: rgba(13,21,17,.55); stroke-width: 1.5; }
+.map .node--on { fill: var(--ink); stroke: var(--ink); }
+.map text { font-family: var(--mono); font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; fill: rgba(13,21,17,.55); }
+.map text.on { fill: var(--ink); }
+.map .rider-halo { fill: var(--accent); opacity: .22; }
+.map .rider-dot { fill: var(--ink); }
+.map-note { position: absolute; right: 0; bottom: 0; color: var(--ink-soft); }
+@media (max-width: 860px) {
+  .stage__pin { grid-template-columns: 1fr; grid-template-rows: minmax(0, 46%) auto; align-items: start; padding-top: 72px; gap: 10px; }
+  .stage__copy { order: 2; }
+  .map { order: 1; height: 100%; }
+  .stage h2 { display: none; }
+  .step { min-height: 150px; }
+  .stage__eyebrow { display: none; }
+  .bars { margin: 8px 0 10px; }
+  .readout { display: none; }
+  .map-note { display: none; }
+}
+
+/* sections */
+section.block { padding: clamp(80px, 12vw, 160px) 0; }
+.block h2 { font-size: clamp(34px, 5.2vw, 68px); line-height: .98; letter-spacing: -.045em; font-weight: 700; margin: 14px 0 0; max-width: 14em; }
+.block .intro { max-width: 34em; color: var(--ink-soft); font-size: clamp(17px, 1.4vw, 19px); margin: 22px 0 0; }
+.apps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 56px; }
+.app { background: var(--card); border-radius: 28px; padding: clamp(24px, 3vw, 40px); display: flex; flex-direction: column; gap: 18px; box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 0 0 1px var(--line); min-height: 380px; }
+.app h3 { font-size: clamp(26px, 3vw, 38px); letter-spacing: -.04em; line-height: 1; margin: 0; font-weight: 700; }
+.app p { margin: 0; color: var(--ink-soft); max-width: 28em; }
+.app ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
+.app li { padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; font-size: 15.5px; }
+.app li span:last-child { color: var(--ink-soft); text-align: right; }
+.app .btn { margin-top: auto; align-self: flex-start; }
+@media (max-width: 860px) { .apps { grid-template-columns: 1fr; } .app { min-height: 0; } }
+
+.promise { background: var(--paper-2); }
+.nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 64px; border-top: 1px solid var(--line); }
+.num { padding: 28px 28px 8px 0; border-right: 1px solid var(--line); }
+.num + .num { padding-left: 28px; }
+.num:last-child { border-right: 0; }
+.num b { display: block; font-size: clamp(56px, 9vw, 132px); line-height: .9; letter-spacing: -.06em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.num b small { font-size: .32em; letter-spacing: -.02em; margin-left: .15em; color: var(--accent); font-weight: 600; }
+.num h3 { font-size: 20px; letter-spacing: -.03em; margin: 18px 0 6px; }
+.num p { margin: 0; color: var(--ink-soft); max-width: 22em; font-size: 15.5px; }
+@media (max-width: 860px) {
+  .nums { grid-template-columns: 1fr; }
+  .num, .num + .num { padding: 24px 0; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+
+.split { margin-top: 56px; max-width: 760px; }
+.split__bar { display: flex; height: 18px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.split__bar i { display: block; height: 100%; transform-origin: left; }
+.split__bar .a { background: var(--ink); flex: 765; }
+.split__bar .b { background: var(--accent); flex: 85; }
+.split__legend { display: flex; justify-content: space-between; margin-top: 14px; gap: 16px; flex-wrap: wrap; }
+.split__legend span b { font-weight: 600; letter-spacing: -.01em; }
+
+/* closing band */
+.close { background: var(--night); color: #fff; padding: clamp(80px, 12vw, 150px) 0 28px; }
+.close h2 { font-size: clamp(34px, 5.2vw, 68px); line-height: .98; letter-spacing: -.045em; font-weight: 700; margin: 0; max-width: 13em; }
+.close h2 em.serif { color: var(--accent-on-dark); }
+.close .intro { color: rgba(255,255,255,.62); max-width: 32em; margin: 22px 0 36px; }
+.close__cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.mark { display: inline-block; white-space: nowrap; font-weight: 800; letter-spacing: -.05em; line-height: .8; margin-top: clamp(60px, 10vw, 140px); color: #fff; }
+.markwrap { overflow: hidden; }
+.foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 36px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,.14); color: rgba(255,255,255,.5); }
+.foot a { text-decoration: none; }
+
+/* reveals */
+.js [data-reveal] { opacity: 0; transform: translate3d(0, 24px, 0); transition: opacity .8s var(--out), transform .8s var(--out); transition-delay: calc(var(--i, 0) * 70ms); }
+.js [data-reveal].is-in { opacity: 1; transform: none; }
+.brochure[data-reveal].is-in { transform: rotate(-3deg); }
+@media (max-width: 860px) { .brochure[data-reveal].is-in { transform: rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal] { opacity: 1; transform: none; transition: none; }
+  .brochure[data-reveal] { transform: rotate(-3deg); }
+  .btn:hover { transform: none; }
+}
+html.lenis, html.lenis body { height: auto; }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <a class="nav__brand" href="#top" aria-label="Recolixo, início"><i></i>Recolixo</a>
+  <nav class="nav__links" aria-label="Principal">
+    <a href="#como">Como funciona</a>
+    <a href="#apps">As duas apps</a>
+    <a href="#garantias">Garantias</a>
+  </nav>
+  <a class="nav__cta" href="index.html">Abrir a app</a>
+</header>
+
+<main id="top">
+
+<!-- HERO -->
+<section class="hero" aria-labelledby="h1">
+  <div class="hero__top"><div class="wrap">
+    <span class="mono soft" data-reveal>Recolixo · Maputo</span>
+    <span class="mono soft" data-reveal style="--i:1" aria-hidden="true"><span id="clock">--:--</span> em Maputo</span>
+  </div></div>
+  <div class="wrap">
+    <div class="hero__grid">
+      <div>
+        <p class="mono" style="color:var(--accent)" data-reveal>Polana · Sommerschield · Baixa · Costa do Sol · Matola</p>
+        <h1 id="h1" data-reveal style="--i:1">Lixo recolhido.<br>Contas <em class="serif">claras</em>.</h1>
+        <p class="lead" data-reveal style="--i:2">Leia o QR da brochura, marque a sua casa e escolha a empresa de recolha da sua zona. Paga na app, e cada recolha é confirmada pelo motorista e por si.</p>
+        <div class="hero__cta" data-reveal style="--i:3">
+          <a class="btn btn--solid" href="index.html">Abrir a app do cliente</a>
+          <a class="btn btn--ghost" href="recolhedor.html">Sou empresa de recolha</a>
+        </div>
+      </div>
+      <div class="brochure" data-reveal style="--i:2" aria-hidden="true">
+        <div class="brochure__qr"><svg id="qr" viewBox="0 0 29 29" shape-rendering="crispEdges"></svg></div>
+        <p class="brochure__title">Leia aqui.<br>A recolha começa na sua zona.</p>
+        <div class="brochure__cap mono soft"><span>Brochura B-042</span><span>Polana Cimento</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- THE ROUTE: the scroll moment -->
+<section class="stage" id="como" style="height: 430svh" aria-labelledby="route-title">
+  <div class="stage__pin">
+    <div class="stage__copy">
+      <p class="mono stage__eyebrow">Como funciona</p>
+      <h2 id="route-title">Do portão<br>ao <em class="serif">pagamento</em></h2>
+      <div class="step" aria-live="polite">
+        <div class="step__num"></div>
+        <h3 class="step__title"></h3>
+        <p class="step__body"></p>
+      </div>
+      <div class="bars" aria-hidden="true"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+      <dl class="readout mono" aria-hidden="true">
+        <dt>Zona</dt><dd class="r-zona">Polana Cimento</dd>
+        <dt>Pago</dt><dd><span class="r-mzn">—</span></dd>
+      </dl>
+    </div>
+    <div class="map">
+      <svg viewBox="0 0 1000 640" role="img" aria-label="Esquema de Maputo: o percurso desenha-se do QR na Polana, passa pela escolha da empresa, pela recolha do camião e pelo pagamento repartido." preserveAspectRatio="xMidYMid meet">
+        <g id="streets"></g>
+        <path class="sea" d="M 870 640 C 860 560 890 500 900 430 S 930 330 940 250 S 970 150 1000 110 L 1000 640 Z"/>
+        <path class="coast" d="M 870 640 C 860 560 890 500 900 430 S 930 330 940 250 S 970 150 1000 110"/>
+
+        <!-- zones -->
+        <g>
+          <circle class="node" cx="90" cy="500" r="5"/><text x="90" y="526" text-anchor="middle">Matola</text>
+          <circle class="node" cx="900" cy="110" r="5"/><text x="886" y="96" text-anchor="end">Costa do Sol</text>
+          <circle class="node" cx="800" cy="270" r="5"/><text x="814" y="256">Sommerschield</text>
+          <circle class="node" cx="700" cy="400" r="5"/><text x="700" y="470" text-anchor="middle">Polana</text>
+          <circle class="node node--on" cx="560" cy="520" r="7"/><text class="on" x="560" y="552" text-anchor="middle">Depósito · EcoLixo</text>
+          <circle class="node node--on" cx="200" cy="150" r="7"/><text class="on" x="200" y="124" text-anchor="middle">Recolixo</text>
+        </g>
+        <!-- the other companies, ghosted -->
+        <g>
+          <path class="ghost" d="M 700 400 C 640 350, 560 330, 500 330"/>
+          <path class="ghost" d="M 700 400 C 620 440, 440 430, 330 470"/>
+          <circle class="node" cx="500" cy="330" r="4"/><text x="500" y="312" text-anchor="middle">LimpaFácil</text>
+          <circle class="node" cx="330" cy="470" r="4"/><text x="330" y="494" text-anchor="middle">VerdeMar</text>
+        </g>
+
+        <!-- legs: drawn by scroll -->
+        <g id="legs">
+          <path class="leg" d="M 700 356 a 44 44 0 1 1 -0.1 0"/>
+          <path class="leg" d="M 700 400 C 700 470, 640 520, 560 520"/>
+          <path class="leg" d="M 560 520 L 540 440 L 640 440 L 640 360 L 740 360 L 740 270 L 800 270"/>
+          <path class="leg leg--ink" d="M 800 270 C 640 180, 420 120, 200 150"/>
+          <path class="leg" d="M 200 150 C 150 300, 380 450, 560 520"/>
+        </g>
+        <g class="rider"><circle class="rider-halo" r="13"/><circle class="rider-dot" r="5"/></g>
+      </svg>
+      <p class="map-note mono">Esquema, fora de escala</p>
+    </div>
+  </div>
+</section>
+
+<!-- APPS -->
+<section class="block" id="apps" aria-labelledby="apps-title">
+  <div class="wrap">
+    <p class="mono" style="color:var(--accent)" data-reveal>Duas apps, uma recolha</p>
+    <h2 id="apps-title" data-reveal style="--i:1">Cada ponta tem a sua <em class="serif">app</em>.</h2>
+    <p class="intro" data-reveal style="--i:2">O cliente marca e paga. A empresa recebe as rotas e confirma. O Recolixo vê tudo, reparte o dinheiro e resolve o que falhar.</p>
+    <div class="apps">
+      <article class="app" data-reveal>
+        <p class="mono soft">Para si, em casa ou no condomínio</p>
+        <h3>App do cliente</h3>
+        <ul>
+          <li><span>Entrada</span><span>Telemóvel + código SMS</span></li>
+          <li><span>Localização</span><span>Mapa ou zona</span></li>
+          <li><span>Empresas</span><span>Preço e dias, por zona</span></li>
+          <li><span>Pagamento</span><span>M-Pesa ou e-Mola, na app</span></li>
+          <li><span>Se falhar</span><span>Reportar e reter o repasse</span></li>
+        </ul>
+        <a class="btn btn--solid" href="index.html">Abrir a app do cliente</a>
+      </article>
+      <article class="app" data-reveal style="--i:1">
+        <p class="mono soft">Para a empresa de recolha</p>
+        <h3>App do recolhedor</h3>
+        <ul>
+          <li><span>Registo</span><span>Aprovado pelo Recolixo</span></li>
+          <li><span>Utilizadores</span><span>Motoristas e administrador</span></li>
+          <li><span>Rotas</span><span>Dias, hora e viatura</span></li>
+          <li><span>Recolha</span><span>Código do cliente e foto</span></li>
+          <li><span>Receber</span><span>Repasse mensal</span></li>
+        </ul>
+        <a class="btn btn--solid" href="recolhedor.html">Abrir a app da empresa</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- GUARANTEES -->
+<section class="block promise" id="garantias" aria-labelledby="g-title">
+  <div class="wrap">
+    <p class="mono" style="color:var(--accent)" data-reveal>Se algo falhar</p>
+    <h2 id="g-title" data-reveal style="--i:1">O dinheiro só <em class="serif">sai</em> depois da recolha.</h2>
+    <p class="intro" data-reveal style="--i:2">O cliente paga ao Recolixo, não à empresa. Se a recolha não acontece, o repasse fica retido até se resolver.</p>
+    <div class="nums">
+      <div class="num" data-reveal><b>48<small>h</small></b><h3>Para reagendar</h3><p>Depois de um aviso de falha, a empresa tem 48 horas para regularizar a recolha.</p></div>
+      <div class="num" data-reveal style="--i:1"><b>3<small>dias</small></b><h3>Para confirmar</h3><p>O cliente confirma a recolha na app. Sem resposta, ela confirma-se sozinha ao fim de 3 dias.</p></div>
+      <div class="num" data-reveal style="--i:2"><b>1<small>×/mês</small></b><h3>Repasse às empresas</h3><p>O Recolixo paga às empresas uma vez por mês, já sem a comissão e sem as faturas retidas.</p></div>
+    </div>
+    <div class="split" data-reveal>
+      <p class="mono soft" style="margin:0 0 14px">Exemplo de uma mensalidade · valores de demonstração</p>
+      <div class="split__bar" role="img" aria-label="De 850 MZN, 765 vão para a empresa e 85 para o Recolixo."><i class="a"></i><i class="b"></i></div>
+      <div class="split__legend">
+        <span><b>765 MZN</b> <span class="soft">para a empresa de recolha</span></span>
+        <span><b>85 MZN</b> <span class="soft">comissão Recolixo (10 %, acordada com cada empresa)</span></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CLOSE -->
+<section class="close" aria-labelledby="c-title">
+  <div class="wrap">
+    <h2 id="c-title" data-reveal>A sua rua, no <em class="serif">dia certo</em>.</h2>
+    <p class="intro" data-reveal style="--i:1">Instale a app no Android ou abra-a já no navegador. Tem uma empresa de recolha? Regista-se e o Recolixo aprova.</p>
+    <div class="close__cta" data-reveal style="--i:2">
+      <a class="btn btn--accent" href="index.html">Abrir a app do cliente</a>
+      <a class="btn btn--line-dark" href="https://github.com/TBBV258/lixo-app/releases" rel="noopener">Descarregar para Android</a>
+      <a class="btn btn--line-dark" href="recolhedor.html">Sou empresa de recolha</a>
+    </div>
+    <div class="markwrap" aria-hidden="true"><span class="mark" id="mark">RECOLIXO</span></div>
+    <div class="foot mono">
+      <span>Piloto em Maputo · pagamentos em modo de demonstração</span>
+      <span>© 2026 Recolixo</span>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script src="https://unpkg.com/lenis@1.3.11/dist/lenis.min.js" defer></script>
+<script>
+(function () {
+  'use strict';
+  var clamp = function (v, a, b) { return Math.min(b === undefined ? 1 : b, Math.max(a === undefined ? 0 : a, v)); };
+  var range = function (v, a, b) { return clamp((v - a) / (b - a)); };
+  var easeOutCubic = function (t) { return 1 - Math.pow(1 - t, 3); };
+  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  /* ---------- reveals (visible without JS; failsafe after 2.5 s) ---------- */
+  function reveals() {
+    var els = $$('[data-reveal]');
+    if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('is-in'); }); return; }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -10% 0px' });
+    els.forEach(function (e) { io.observe(e); });
+    setTimeout(function () { els.forEach(function (e) {
+      var r = e.getBoundingClientRect(); if (r.top < innerHeight) e.classList.add('is-in');
+    }); }, 2500);
+  }
+
+  /* ---------- live clock, Maputo ---------- */
+  function clock() {
+    var el = $('#clock'); if (!el) return;
+    var tick = function () {
+      try { el.textContent = new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Maputo' }); } catch (e) {}
+    };
+    tick(); setInterval(tick, 30000);
+  }
+
+  /* ---------- decorative QR (not a real code) ---------- */
+  function qr() {
+    var svg = $('#qr'); if (!svg) return;
+    var N = 29, seed = 42, rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+    var cells = [], finder = function (x, y) { return (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9); };
+    var out = '';
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+      if (finder(x, y)) continue;
+      if (rnd() > 0.52) out += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02"/>';
+    }
+    [[0, 0], [N - 7, 0], [0, N - 7]].forEach(function (p) {
+      out += '<path fill-rule="evenodd" d="M' + p[0] + ' ' + p[1] + 'h7v7h-7zM' + (p[0] + 1) + ' ' + (p[1] + 1) + 'v5h5v-5z"/>';
+      out += '<rect x="' + (p[0] + 2) + '" y="' + (p[1] + 2) + '" width="3" height="3"/>';
+    });
+    svg.setAttribute('fill', '#0d1511'); svg.innerHTML = out;
+  }
+
+  /* ---------- schematic streets ---------- */
+  function streets() {
+    var g = $('#streets'); if (!g) return;
+    var s = '';
+    for (var i = -2; i < 17; i++) s += '<line class="street" x1="' + (i * 64) + '" y1="0" x2="' + (i * 64 + 180) + '" y2="640"/>';
+    for (var j = 1; j < 11; j++) s += '<line class="street" x1="0" y1="' + (j * 60) + '" x2="1000" y2="' + (j * 60 - 40) + '"/>';
+    g.innerHTML = s;
+  }
+
+  /* ---------- the engine: one rAF loop ---------- */
+  var subs = [], lenis = null;
+  function start() {
+    if (!reduced && window.Lenis) { try { lenis = new window.Lenis({ lerp: 0.09, smoothWheel: true, wheelMultiplier: 0.9 }); } catch (e) { lenis = null; } }
+    (function loop(t) { if (lenis) lenis.raf(t); for (var i = 0; i < subs.length; i++) subs[i](t); requestAnimationFrame(loop); })(0);
+    $$('a[href^="#"]').forEach(function (a) {
+      a.addEventListener('click', function (ev) {
+        var target = $(a.getAttribute('href')); if (!target) return;
+        ev.preventDefault();
+        if (lenis) lenis.scrollTo(target, { duration: 1.6 }); else target.scrollIntoView();
+      });
+    });
+  }
+  function drive(section, render) {
+    var last = -1;
+    subs.push(function () {
+      var r = section.getBoundingClientRect(), vh = innerHeight;
+      if (r.bottom < 0 || r.top > vh) return;
+      var p = clamp(-r.top / Math.max(1, r.height - vh));
+      if (Math.abs(p - last) < 0.00005) return; last = p; render(p);
+    });
+  }
+
+  /* ---------- the route stage ---------- */
+  // 0.06–0.94 : five legs draw one after another (the last two are the money: client → Recolixo → company)
+  var STEPS = [
+    { t: 'Leia o QR', b: 'A brochura no portão abre a app já na sua zona. Marque o ponto exacto da recolha no mapa.', z: 'Polana Cimento' },
+    { t: 'Escolha a empresa', b: 'Veja as empresas que servem a sua zona, com preço, dias e período. Subscreva a que preferir.', z: 'Polana → Baixa' },
+    { t: 'A recolha', b: 'O motorista passa no dia combinado, recolhe e confirma com o seu código. Você confirma na app.', z: 'Polana · Sommerschield' },
+    { t: 'O dinheiro', b: 'Paga ao Recolixo, na app. Ficamos com a comissão e repassamos o resto à empresa, uma vez por mês.', z: 'Recolixo → EcoLixo' }
+  ];
+  var WINDOW = [0.06, 0.94], STEP_OF_LEG = [0, 1, 2, 3, 3];
+  function route() {
+    var stage = $('#como'); if (!stage) return;
+    var legs = $$('#legs path', stage), rider = $('.rider', stage);
+    var num = $('.step__num', stage), title = $('.step__title', stage), body = $('.step__body', stage);
+    var bars = $$('.bars i b', stage), zona = $('.r-zona', stage), mzn = $('.r-mzn', stage);
+    var lens = legs.map(function (p) { return p.getTotalLength(); });
+    legs.forEach(function (p, i) { p.style.strokeDasharray = lens[i]; p.style.strokeDashoffset = lens[i]; });
+    var current = -1;
+    function setStep(i) {
+      current = i; var s = STEPS[i];
+      num.textContent = 'Passo ' + (i + 1) + ' de ' + STEPS.length; title.textContent = s.t; body.textContent = s.b; zona.textContent = s.z;
+    }
+    setStep(0);
+    drive(stage, function (p) {
+      var u = range(p, WINDOW[0], WINDOW[1]) * legs.length;
+      var active = clamp(Math.floor(u), 0, legs.length - 1);
+      legs.forEach(function (path, i) {
+        var k = easeOutCubic(clamp(u - i));
+        path.style.strokeDashoffset = String(lens[i] * (1 - k));
+        if (i === active) {
+          var pt = path.getPointAtLength(lens[i] * k);
+          rider.setAttribute('transform', 'translate(' + pt.x + ' ' + pt.y + ')');
+        }
+      });
+      var step = STEP_OF_LEG[active];
+      if (step !== current) setStep(step);
+      bars.forEach(function (b, i) { b.style.transform = 'scaleX(' + clamp(
+        // each bar fills across its own step
+        (u - (i === 3 ? 3 : i)) / (i === 3 ? 2 : 1)) + ')'; });
+      var money = easeOutCubic(clamp(u - 3));
+      mzn.textContent = money > 0 ? Math.round(money * 850) + ' MZN (exemplo)' : '—';
+    });
+  }
+
+  /* ---------- split bar grows once seen ---------- */
+  function split() {
+    var bar = $('.split__bar'); if (!bar || reduced) return;
+    var parts = $$('i', bar);
+    parts.forEach(function (i) { i.style.transform = 'scaleX(0)'; });
+    var io = new IntersectionObserver(function (en) {
+      if (!en[0].isIntersecting) return; io.disconnect();
+      parts.forEach(function (i, n) { i.style.transition = 'transform 1.2s cubic-bezier(.16,1,.3,1) ' + (n * 0.25) + 's'; i.style.transform = 'scaleX(1)'; });
+    }, { threshold: .6 });
+    io.observe(bar);
+    setTimeout(function () { parts.forEach(function (i) { i.style.transform = 'scaleX(1)'; }); }, 6000);
+  }
+
+  /* ---------- wordmark, measured to fit ---------- */
+  function fitText(el) {
+    var parent = el.parentElement, PROBE = 100;
+    var fit = function () {
+      el.style.fontSize = PROBE + 'px';
+      var cs = getComputedStyle(parent), avail = parent.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), nat = el.offsetWidth;
+      if (nat > 0) el.style.fontSize = (PROBE * avail / nat) + 'px';
+    };
+    fit();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    if ('ResizeObserver' in window) new ResizeObserver(fit).observe(parent);
+  }
+
+  function init() {
+    reveals(); clock(); qr(); streets(); split();
+    var m = $('#mark'); if (m) fitText(m);
+    route(); start();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  window.addEventListener('load', function () { if (!lenis && window.Lenis && !reduced) { try { lenis = new window.Lenis({ lerp: 0.09, smoothWheel: true, wheelMultiplier: 0.9 }); } catch (e) {} } });
+})();
+</script>
+<noscript><style>.js [data-reveal]{opacity:1!important;transform:none!important}</style></noscript>
+</body>
+</html>

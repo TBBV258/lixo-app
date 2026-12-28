@@ -130,7 +130,7 @@
 
   /* ---------- QR Codes ---------- */
   const baseUrl = () => location.origin + location.pathname.replace(/[^/]*$/, '');
-  const qrLink = (zona, codigo) => baseUrl() + '?zona=' + encodeURIComponent(zona) + (codigo ? '&b=' + encodeURIComponent(codigo) : '');
+  const qrLink = (zona, codigo) => baseUrl() + 'cliente.html?zona=' + encodeURIComponent(zona) + (codigo ? '&b=' + encodeURIComponent(codigo) : '');
   function qrSvg(text) {
     const q = qrcode(0, 'M'); q.addData(text); q.make();
     const n = q.getModuleCount(), m = 2; let p = '';

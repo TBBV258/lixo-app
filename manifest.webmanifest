@@ -2,7 +2,7 @@
   "name": "Recolixo",
   "short_name": "Recolixo",
   "description": "Recolha de lixo simples na sua zona",
-  "start_url": "./index.html",
+  "start_url": "./cliente.html",
   "display": "standalone",
   "background_color": "#FBF8FF",
   "theme_color": "#00288E",

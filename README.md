@@ -15,7 +15,7 @@ Cada brochura pode apontar para uma zona: `https://kceryeus.github.io/lixo-app/?
 Zonas: `polana`, `sommerschield`, `baixa`, `costa-do-sol`, `matola` (ver `data.js`).
 
 ## Correr
-Sem build: abrir `index.html` ou `python3 -m http.server`. Estado guardado em `localStorage` (chave `recolixo.v1`).
+Sem build: abrir `index.html` (apresentação) ou `cliente.html` (app) ou `python3 -m http.server`. Estado guardado em `localStorage` (chave `recolixo.v1`).
 
 ## Estado atual / por ligar
 - Pagamentos **simulados** (nenhum valor é cobrado). Falta integrar M-Pesa/e-Mola e cartão no backend.
@@ -24,7 +24,7 @@ Sem build: abrir `index.html` ou `python3 -m http.server`. Estado guardado em `l
 
 ## Duas apps
 
-- **App Cliente** — `index.html` (QR `index.html?zona=<zona>`): login por telemóvel + código SMS, escolha da empresa, pagamento da mensalidade.
+- **App Cliente** — `cliente.html` (QR `cliente.html?zona=<zona>`): login por telemóvel + código SMS, escolha da empresa, pagamento da mensalidade.
 - **App Recolhedor** — `recolhedor.html`: conta da empresa (email + palavra-passe), dashboard, clientes, rotas e veículos.
 
 As duas partilham `data.js`, `backend.js`, `app.js` e `styles.css`; o modo vem de `window.RECOLIXO_APP` em cada HTML.

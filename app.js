@@ -17,7 +17,7 @@
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* modo privado */ } }
 
-  // Chegada por QR code: index.html?zona=polana
+  // Chegada por QR code: cliente.html?zona=polana
   (function fromQR() {
     try {
       const q = new URLSearchParams(location.search), z = q.get('zona'), b = q.get('b');
@@ -710,7 +710,7 @@
     },
     'novo-cliente'() {
       if (Backend.pro) { // clientes chegam pelo app: partilhar o link/QR da zona
-        const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+        const base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'cliente.html';
         openSheet(`<div class="row"><h2 class="h-md">Convidar clientes</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
           <p class="body muted">Os clientes registam-se pela app. Use um link por zona nas brochuras de QR code.</p>
           <div class="stack-sm">${ZONAS.map(z => `<div class="card"><span class="label-lg">${esc(z.nome)}</span><span class="mono muted" style="word-break:break-all">${esc(base)}?zona=${esc(z.id)}</span></div>`).join('')}</div>`);

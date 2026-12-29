@@ -4,7 +4,8 @@
 set -euo pipefail
 APP="${1:?uso: prepare.sh cliente|recolhedor}"
 rm -rf www && mkdir -p www
-cp styles.css data.js backend.js rota.js app.js icon.svg www/
+cp styles.css data.js backend.js rota.js app.js favicon.ico www/
+cp -r marca www/
 case "$APP" in
   cliente)    cp cliente.html www/index.html; ID="mz.recolixo.cliente";    NAME="Recolixo" ;;
   recolhedor) cp recolhedor.html www/index.html; ID="mz.recolixo.recolhedor"; NAME="Recolixo Parceiro" ;;

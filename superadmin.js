@@ -29,7 +29,7 @@
 
   /* ---------- Entrada ---------- */
   function viewLogin(err) {
-    $root.innerHTML = `<form class="login" id="lf"><div class="brand"><div class="mark">${ic('recycling')}</div><b>Recolixo</b><span class="pill">SuperAdmin</span></div>
+    $root.innerHTML = `<form class="login" id="lf"><div class="brand"><div class="mark"><img src="marca/simbolo.png" alt=""></div><b>Recolixo</b><span class="pill">SuperAdmin</span></div>
       <p class="muted">Acesso reservado à equipa Recolixo.</p>
       <label class="f">Email<input name="email" type="email" required autocomplete="username"></label>
       <label class="f">Palavra-passe<input name="password" type="password" required autocomplete="current-password"></label>
@@ -68,7 +68,7 @@
     let cta = '';
     if (tab === 'resumo' && Number(r.a_repassar) > 0) cta = `<button class="btn sec" data-act="repassar-todos">${ic('account_balance')}Transferir Repasses (${money(r.a_repassar)})</button>`;
     if (tab === 'qr') cta = `<button class="btn sec" data-act="qr-gerar">${ic('add_circle')}Gerar Novo QR Code</button>`;
-    return `<header class="top"><div class="in"><div class="brand"><div class="mark">${ic('recycling')}</div><b>Recolixo</b><span class="pill" role="status">SuperAdmin</span></div>
+    return `<header class="top"><div class="in"><div class="brand"><div class="mark"><img src="marca/simbolo.png" alt=""></div><b>Recolixo</b><span class="pill" role="status">SuperAdmin</span></div>
       <div class="right">${demo ? `<span class="pill warn" role="status">${ic('science')} Modo Demonstração</span>` : ''}<span class="muted">${esc(me.email)}</span>
       <button class="btn sm" data-act="atualizar">${ic('refresh')}Atualizar</button><button class="btn sm" data-act="sair" aria-label="Terminar sessão">${ic('logout')}</button></div></div>
       <div class="in t"><div class="tabs" role="tablist" aria-label="Secções SuperAdmin">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${t}${k === 'oc' && Number((D.oc || {}).retidas) > 0 ? ` <span class="pill warn">${Number(D.oc.retidas)}</span>` : ''}</button>`).join('')}</div>${cta}</div></header>
@@ -145,7 +145,7 @@
   }
   function paper(c) {
     const url = qrLink(c.zona_id, c.codigo);
-    return `<div class="paper"><div class="logo"><i>${ic('recycling')}</i>Recolixo</div><div><h2>${esc(c.local)}</h2><span class="z">${esc(c.zona)} · Maputo</span></div>
+    return `<div class="paper"><div class="logo"><img src="marca/simbolo.png" alt=""><img src="marca/nome.png" alt="Recolixo"></div><div><h2>${esc(c.local)}</h2><span class="z">${esc(c.zona)} · Maputo</span></div>
       <div class="qr">${qrSvg(url)}</div><p>Aponte a câmara, marque a sua localização e escolha a empresa de recolha da sua zona em MZN.</p><span class="url">${esc(url)}</span></div>`;
   }
   function vQR() {

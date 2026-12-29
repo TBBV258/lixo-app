@@ -125,7 +125,7 @@
   }
   const OUTRA = { cliente: ['recolhedor.html', 'É uma empresa de recolha? Abra a App Recolhedor'], recolhedor: ['./', 'É cliente? Abra a App Cliente'] };
   const outraApp = () => OUTRA[MODE] ? `<a class="label-sm c-primary" href="${OUTRA[MODE][0]}">${OUTRA[MODE][1]}</a>` : '';
-  const brand = (sub) => `<div class="brand"><div class="avatar lg">${icon('recycling', '')}</div><div><span class="title">Recolixo</span><span class="label-sm muted">${sub}</span></div></div>`;
+  const brand = (sub) => `<div class="brand"><div class="avatar lg"><img src="marca/simbolo.png" alt=""></div><div><img class="nome" src="marca/nome.png" alt="Recolixo"><span class="label-sm muted">${sub}</span></div></div>`;
   function viewSplash() { return { cls: 'app', html: `<div class="view" style="align-items:center;justify-content:center">${brand(MODE === 'recolhedor' ? 'App Recolhedor' : 'Maputo · Moçambique')}</div>` }; }
   function viewLogin() {
     const tel = login.step === 'tel';
@@ -160,8 +160,8 @@
     return {
       cls: 'app', html: `<div class="view" style="padding:var(--section) var(--margin);gap:var(--section);justify-content:space-between">
       <header class="row">
-        <div class="brand"><div class="avatar lg">${icon('recycling', '')}</div>
-          <div><span class="title">Recolixo</span><span class="label-sm muted">${CONFIG.cidade} · Moçambique</span></div></div>
+        <div class="brand"><div class="avatar lg"><img src="marca/simbolo.png" alt=""></div>
+          <div><img class="nome" src="marca/nome.png" alt="Recolixo"><span class="label-sm muted">${CONFIG.cidade} · Moçambique</span></div></div>
         ${S.origem === 'QR' ? badge('Via QR Code') : ''}
       </header>
       <main class="stack" style="gap:var(--section);margin:auto 0">
@@ -192,7 +192,7 @@
   function clienteShell(active, main, dockHtml) {
     const sub = S.zona ? `${zonaNome(S.zona)} · ${CONFIG.cidade}` : 'Localização por marcar';
     return `<div class="view">
-      <header class="topbar"><div class="brand"><div class="avatar green">${icon('person', '')}</div>
+      <header class="topbar"><div class="brand"><div class="avatar"><img src="marca/simbolo.png" alt=""></div>
         <div><span class="title">${esc(S.nome || 'Cliente Recolixo')}</span><span class="label-sm muted">${esc(sub)}</span></div></div>${switchBtn()}</header>
       ${tabsNav('Navegação do Cliente', CLI_TABS, active)}
       <main class="main">${main}</main>${dockHtml || ''}</div>`;
@@ -311,7 +311,7 @@
     const z = S.zona;
     const locCard = `<section class="card flush" aria-label="Localização marcada">
       <div class="card-head row" style="justify-content:flex-start;gap:var(--g-md)">
-        <div class="avatar lg" style="border-radius:50%">${icon('location_on')}</div>
+        <div class="avatar lg" style="border-radius:50%;background:var(--primary);color:var(--on-primary);border-color:transparent">${icon('location_on')}</div>
         <div class="stack-xs grow"><span class="label-sm c-primary">${z ? 'Ponto de recolha marcado' : 'Sem localização'}</span>
           <h1 class="title">${esc(S.endereco || (z ? zonaNome(z) : 'Marque onde quer a recolha'))}</h1></div></div>
       <div class="card-foot row"><span class="body muted">${z ? 'Zona: ' + esc(zonaNome(z)) + ', ' + CONFIG.cidade : 'Mapa, GPS ou escolha a zona'}</span>
@@ -587,7 +587,7 @@
   }
   function proShell(active, main, dockHtml) {
     const e = proEmpresa();
-    return `<div class="view"><header class="topbar"><div class="brand"><div class="avatar">${icon('recycling', '')}</div>
+    return `<div class="view"><header class="topbar"><div class="brand"><div class="avatar"><img src="marca/simbolo.png" alt=""></div>
       <div><span class="title">${esc(e.nome)}</span><span class="label-sm muted">Empresa de recolha</span></div></div>${Backend.pro ? `<button class="icon-btn" aria-label="Terminar sessão" data-act="sair-pro">${icon('logout')}</button>` : switchBtn()}</header>
       ${tabsNav('Navegação do Provedor', motorista() ? PRO_TABS.filter(t => t[0] === 'rotas') : PRO_TABS, active)}<main class="main">${alertasPro()}${main}</main>${dockHtml || ''}</div>`;
   }

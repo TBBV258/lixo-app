@@ -459,7 +459,7 @@
       if (sel.zona) info.textContent = 'Zona: ' + zonaNome(sel.zona);
       loadLeaflet().then(ok => {
         const box = root.querySelector('#map'); if (!box || !sheetEl) return;
-        if (!ok) { box.innerHTML = '<span class="body">Mapa indisponível sem ligação. Escolha a zona abaixo.</span>'; return; }
+        if (!ok) { box.innerHTML = '<span class="body">Sem ligação ao mapa. Escolha a zona abaixo.</span>'; return; }
         box.className = 'map'; box.innerHTML = '';
         const z0 = zonaById(sel.zona) || ZONAS[0], c0 = sel.latlng || [z0.lat, z0.lng];
         leafletMap = L.map(box, { zoomControl: true }).setView(c0, 13);
@@ -528,7 +528,7 @@
     const avisos = Backend.pro && Backend.pro.avisos && Backend.pro.avisos.length ? `<section class="stack"><h2 class="title">Falhas reportadas por clientes</h2>${Backend.pro.avisos.map(a => `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc((a.cliente && a.cliente.nome) || 'Cliente')}</h3><p class="body muted">${esc(MOTIVOS[a.motivo] || 'Falha')} · reagendar até ${esc(new Date(a.prazo).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</p></div>${badge('Reagendar', 'warn')}</article>`).join('')}<p class="label-sm muted">Recolha o quanto antes e confirme com o código do cliente. Enquanto isso o repasse deste cliente fica retido.</p></section>` : '';
     const main = demoBanner + avisos + `<section class="stack"><div class="row"><h1 class="h-md">Resumo de hoje</h1><span class="label-sm muted">${[...new Set(cs.map(c => zonaNome(c.zona)))].slice(0, 2).join(' · ')}</span></div>
       <div class="grid2">${kpi('Condomínios', 'apartment', cs.length)}${kpi('Repasse líquido', 'account_balance_wallet', money(fin.repasse), 'c-secondary')}
-        ${kpi('Comissão App (' + Math.round(pctDe(e) * 1000) / 10 + '%)', 'percent', money(fin.comissao))}${kpi('Avaliação', 'star', e.avaliacao.toFixed(1), 'c-tertiary')}</div></section>
+        ${kpi('Comissão (' + Math.round(pctDe(e) * 1000) / 10 + '%)', 'percent', money(fin.comissao))}${kpi('Avaliação', 'star', e.avaliacao.toFixed(1), 'c-tertiary')}</div></section>
       <section class="card rowcard"><div class="stack-xs"><h2 class="title">Confirmar recolha</h2><p class="body muted">Peça o código ao cliente e tire uma foto dos contentores.</p></div><button class="btn" data-act="confirmar-recolha">${icon('task_alt')} Confirmar</button></section>
       <section class="stack"><div class="row"><h2 class="title">Recolhas agendadas</h2><span class="badge num">${Math.min(3, cs.length)}</span></div>
         <div class="stack-sm">${cs.slice(0, 3).map(c => `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(c.nome)}</h3><p class="body muted">${esc(c.endereco)} · ${c.dias.join(', ')}</p></div>${pStatus(c)}</article>`).join('')}</div></section>
@@ -582,7 +582,7 @@
         ${p.sem.length ? `<h2 class="title">Sem ponto no mapa</h2>${p.sem.map(c => paragemCard(c, 0)).join('')}` : ''}</section>`;
     const lista = `<section class="stack"><h2 class="title">Rotas programadas</h2><div class="stack-sm">${rs.map(r => `<article class="card"><header class="row"><h3 class="title">${esc(r.nome)}</h3>${r.ativa ? badge('Ativa') : badge('Pausada', 'neutral')}</header>
         <div class="row"><p class="body muted">${r.zonas.map(zonaNome).join(' + ')} · ${r.dias.join(', ')}</p><span class="mono muted">${esc(r.hora)}</span></div></article>`).join('')}</div></section>`;
-    const main = `<section class="row"><div class="stack-xs"><h1 class="h-md">Rotas em ${CONFIG.cidade}</h1><span class="label-sm muted">${rs.filter(r => r.ativa).length} ativas</span></div>
+    const main = `<section class="row"><div class="stack-xs"><h1 class="h-md">Rotas em ${CONFIG.cidade}</h1><span class="label-sm muted">${rs.filter(r => r.ativa).length} ${rs.filter(r => r.ativa).length === 1 ? 'rota ativa' : 'rotas ativas'}</span></div>
       <div class="seg" role="tablist" aria-label="Modo de visualização">${tab('rmodo', 'mapa', rotasModo === 'mapa', icon('map') + 'Mapa')}${tab('rmodo', 'lista', rotasModo === 'lista', icon('list') + 'Rotas')}</div></section>
       ${rotasModo === 'mapa' ? mapa : lista}`;
     return { cls: 'app', html: proShell('rotas', main, motorista() ? '' : dock({ act: 'nova-rota', icon: 'add_road', label: 'Nova Rota' })) };
@@ -592,7 +592,7 @@
     if (!document.getElementById('map-rota')) return;
     loadLeaflet().then(ok => {
       const box = document.getElementById('map-rota'); if (!box || box._leaflet_id) return;
-      if (!ok) { box.innerHTML = '<span class="body">Mapa indisponível sem ligação. A lista abaixo continua ordenada.</span>'; return; }
+      if (!ok) { box.innerHTML = '<span class="body">Sem ligação ao mapa. A lista abaixo continua ordenada.</span>'; return; }
       box.className = 'map map-rota'; box.innerHTML = '';
       mapaRota = L.map(box);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapaRota);

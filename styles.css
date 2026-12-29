@@ -280,3 +280,8 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 /* Destaques em itálico serifado, como na landing (ex.: "Contas <em>claras</em>") */
 .title em, .h-md em, .display em, h1 em, h2 em { font-family: var(--font-serif); font-style: italic; font-weight: 400; color: var(--primary); letter-spacing: -.01em; }
 .mono, .label-sm.mono { font-family: var(--font-mono); }
+
+/* Pinos das rotas programadas (tinta, em gota) — distintos das paragens de clientes (verde, redondas) */
+.pin-r { width: 44px; height: 44px; display: grid; place-items: center; }
+.pin-r b { width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #0D1511; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(13,21,17,.4); display: grid; place-items: center; }
+.pin-r i { transform: rotate(45deg); color: #fff; font: normal 700 13px/1 var(--font-body); }

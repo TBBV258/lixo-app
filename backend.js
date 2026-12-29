@@ -149,7 +149,8 @@ const Backend = (function () {
       clientes, fin: { bruto: sum('valor'), comissao: sum('comissao'), repasse: sum('repasse'), pagos: paid.length },
       avisos: (oc.data || []).map(x => ({ id: x.id, cliente: clientes.find(c => c.id === x.cliente_id), motivo: x.motivo, prazo: x.prazo_ate })),
       veiculos: (v.data || []).map(x => ({ id: x.id, placa: x.placa, tipo: x.tipo, capacidade: x.capacidade, status: x.estado })),
-      rotas: (r.data || []).map(x => ({ id: x.id, nome: x.nome, zonas: x.zonas, dias: x.dias, hora: String(x.hora).slice(0, 5), placa: x.placa, ativa: x.ativa }))
+      rotas: (r.data || []).map(x => ({ id: x.id, nome: x.nome, zonas: x.zonas, dias: x.dias, hora: String(x.hora).slice(0, 5), placa: x.placa, ativa: x.ativa,
+        pontos: (Array.isArray(x.pontos) ? x.pontos : []).filter(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])).map(p => [Number(p[0]), Number(p[1])]) }))
     };
   };
 
@@ -211,7 +212,11 @@ const Backend = (function () {
     if (r.error) throw r.error; await B.loadPro();
   };
   B.addRota = async function (v) {
-    const r = await sb.from('rotas').insert({ empresa_id: B.pro.empresa.id, nome: v.nome, zonas: v.zonas, dias: v.dias, hora: v.hora, placa: v.placa || null });
+    const r = await sb.from('rotas').insert({ empresa_id: B.pro.empresa.id, nome: v.nome, zonas: v.zonas, dias: v.dias, hora: v.hora, placa: v.placa || null, pontos: v.pontos || [] }).select('id').single();
+    if (r.error) throw r.error; await B.loadPro(); return r.data.id;
+  };
+  B.pontosRota = async function (id, pontos) {
+    const r = await sb.from('rotas').update({ pontos }).eq('id', id).eq('empresa_id', B.pro.empresa.id).select('id').single();
     if (r.error) throw r.error; await B.loadPro();
   };
 

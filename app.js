@@ -621,8 +621,64 @@
     return { cls: 'app', html: proShell('clientes', main, dock({ act: 'novo-cliente', icon: 'add', label: 'Novo Cliente' })) };
   }
 
-  let rotasModo = 'mapa', filtroParagens = 'lixo', inicioRota = null, mapaRota = null, aCarregar = false;
+  let rotasModo = 'mapa', filtroParagens = 'lixo', inicioRota = null, mapaRota = null, aCarregar = false, rotaVista = null, pinos = [], pinosRotaId = null;
   function proRotas() { return Backend.pro ? Backend.pro.rotas : ROTAS_DEMO.concat(S.rotasExtra); }
+  const rotaPorId = id => proRotas().find(r => String(r.id) === String(id));
+  const kmPontos = ps => ps.reduce((a, p, i) => i ? a + Rota.km(ps[i - 1], p) : 0, 0);
+  const txtPontos = ps => ps.length ? ps.length + (ps.length === 1 ? ' pino' : ' pinos') + (ps.length > 1 ? ' · ~' + kmPontos(ps).toFixed(1) + ' km em linha reta' : '') : 'Sem pinos no mapa';
+  const iconePino = n => L.divIcon({ className: '', html: `<span class="pin-r"><b><i>${n}</i></b></span>`, iconSize: [44, 44], iconAnchor: [22, 40] });
+  const linhaRota = { color: '#0D1511', weight: 3, opacity: .75 };
+
+  /* Escolher os pinos de uma rota: tocar no mapa coloca, arrastar move, tocar no pino remove */
+  const campoPinos = `<div class="field"><span class="label-sm muted" id="pr-l">Pinos da rota, por ordem de passagem</span>
+      <div id="map-pinos" class="map map-fallback" role="group" aria-labelledby="pr-l"><span class="body">A carregar mapa…</span></div>
+      <p class="label-sm muted">Toque no mapa para colocar um pino. Arraste para mover; toque no pino para o remover.</p>
+      <div class="row"><span class="body tnum" id="pr-n" role="status"></span><button class="btn text" type="button" id="pr-u">Remover último</button></div>
+      <button class="btn ghost" type="button" id="pr-g">${icon('my_location')} Pino na minha posição</button></div>`;
+  function ligarPinos(iniciais, aoMudar) {
+    const root = sheetEl; pinos = iniciais.map(p => p.slice());
+    let camada = null, linha = null;
+    const pintar = () => {
+      root.querySelector('#pr-n').textContent = txtPontos(pinos);
+      root.querySelector('#pr-u').disabled = !pinos.length;
+      if (!camada) return;
+      camada.clearLayers();
+      linha = L.polyline(pinos, linhaRota).addTo(camada);
+      pinos.forEach((p, i) => {
+        const m = L.marker(p, { icon: iconePino(i + 1), draggable: true, title: 'Pino ' + (i + 1), alt: 'Pino ' + (i + 1) + ', tocar para remover' }).addTo(camada);
+        m.on('drag', e => { pinos[i] = [e.latlng.lat, e.latlng.lng]; linha.setLatLngs(pinos); });
+        m.on('dragend', () => { pintar(); if (aoMudar) aoMudar(pinos[i]); });
+        m.on('click', () => { pinos.splice(i, 1); pintar(); });
+      });
+    };
+    const juntar = p => {
+      if (pinos.length >= 30) { toast('Uma rota pode ter até 30 pinos'); return; }
+      pinos.push(p); pintar(); if (aoMudar) aoMudar(p);
+    };
+    root.querySelector('#pr-u').addEventListener('click', () => { pinos.pop(); pintar(); });
+    root.querySelector('#pr-g').addEventListener('click', () => {
+      toast('A obter a sua posição…');
+      posicaoAtual().then(p => { if (sheetEl !== root) return; juntar(p); if (leafletMap) leafletMap.setView(p, 15); })
+        .catch(() => toast('Não foi possível obter a posição. Ligue o GPS e autorize a localização.'));
+    });
+    pintar();
+    loadLeaflet().then(ok => {
+      if (sheetEl !== root) return;
+      const box = root.querySelector('#map-pinos');
+      if (!ok) { box.innerHTML = '<span class="body">Sem ligação ao mapa. Pode guardar agora e colocar os pinos depois.</span>'; return; }
+      box.className = 'map'; box.innerHTML = '';
+      leafletMap = L.map(box);
+      if (pinos.length) leafletMap.fitBounds(pinos, { padding: [36, 36], maxZoom: 15 }); else leafletMap.setView([ZONAS[0].lat, ZONAS[0].lng], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(leafletMap);
+      camada = L.layerGroup().addTo(leafletMap);
+      leafletMap.on('click', e => juntar([e.latlng.lat, e.latlng.lng]));
+      pintar();
+      setTimeout(() => { if (sheetEl === root && leafletMap) leafletMap.invalidateSize(); }, 250);
+    });
+  }
+  const pinosLimpos = () => pinos.map(p => [Number(p[0].toFixed(6)), Number(p[1].toFixed(6))]);
+  function verRota(id) { rotaVista = id; rotasModo = 'mapa'; closeSheet(); render(); }
+
   const temPonto = c => c.lat != null && c.lng != null;
   // ponto igual ao centro da zona = o cliente só escolheu a zona, não marcou a porta
   const aproximado = c => ZONAS.some(z => Math.abs(z.lat - c.lat) < 1e-6 && Math.abs(z.lng - c.lng) < 1e-6);
@@ -643,18 +699,21 @@
       <div class="row" style="justify-content:flex-start;gap:var(--g-sm);flex-wrap:wrap">${n ? `<a class="btn ghost nav-btn" href="${navUrl(c)}" target="_blank" rel="noopener">${icon('navigation')} Navegar</a>` : ''}${tel ? `<a class="btn ghost nav-btn" href="tel:${tel}">${icon('call')} Ligar</a>` : ''}<button class="btn nav-btn" data-act="confirmar-recolha">${icon('task_alt')} Recolher</button></div></article>`;
   }
   function viewProRotas() {
-    const rs = proRotas(), p = paragens(), n = p.ordem.length;
+    const rs = proRotas(), p = paragens(), n = p.ordem.length, rv = rotaVista != null && rotaPorId(rotaVista);
     const tab = (act, v, on, txt) => `<button role="tab" aria-selected="${on}" data-act="${act}" data-v="${v}">${txt}</button>`;
     const mapa = `<div class="seg" role="tablist" aria-label="Que paragens mostrar">${tab('rfiltro', 'lixo', filtroParagens === 'lixo', 'Com lixo marcado')}${tab('rfiltro', 'hoje', filtroParagens === 'hoje', 'Também os de hoje')}</div>
       <section class="card flush" aria-label="Mapa das paragens"><div id="map-rota" class="map map-rota map-fallback"><span class="body">A carregar mapa…</span></div>
         <div class="card-foot row"><span class="body tnum">${n} ${n === 1 ? 'paragem' : 'paragens'}${n > 1 || (n && inicioRota) ? ' · ~' + p.km.toFixed(1) + ' km em linha reta' : ''}</span>
-        <button class="btn text" data-act="atualizar-rota">Atualizar</button></div></section>
+        <button class="btn text" data-act="atualizar-rota">Atualizar</button></div>
+        ${rv ? `<div class="card-foot row"><div class="stack-xs" style="min-width:0"><span class="title">${esc(rv.nome)}</span><span class="label-sm muted tnum">${txtPontos(rv.pontos || [])}</span></div><button class="btn text" data-act="rota-ocultar">Ocultar</button></div>` : ''}</section>
       <button class="btn ghost" data-act="rota-gps">${icon('my_location')} ${inicioRota ? 'Rota a partir da minha posição (atualizar)' : 'Começar da minha posição'}</button>
       <section class="stack" aria-label="Paragens por ordem"><h2 class="title">Paragens por ordem</h2>
         ${n ? p.ordem.map((c, i) => paragemCard(c, i + 1)).join('') : `<div class="card empty"><p class="body muted">${filtroParagens === 'lixo' ? 'Nenhum cliente marcou lixo para recolha.' : 'Sem recolhas para hoje.'}</p></div>`}
         ${p.sem.length ? `<h2 class="title">Sem ponto no mapa</h2>${p.sem.map(c => paragemCard(c, 0)).join('')}` : ''}</section>`;
     const lista = `<section class="stack"><h2 class="title">Rotas programadas</h2><div class="stack-sm">${rs.map(r => `<article class="card"><header class="row"><h3 class="title">${esc(r.nome)}</h3>${r.ativa ? badge('Ativa') : badge('Pausada', 'neutral')}</header>
-        <div class="row"><p class="body muted">${r.zonas.map(zonaNome).join(' + ')} · ${r.dias.join(', ')}</p><span class="mono muted">${esc(r.hora)}</span></div></article>`).join('')}</div></section>`;
+        <div class="row"><p class="body muted">${r.zonas.map(zonaNome).join(' + ')} · ${r.dias.join(', ')}</p><span class="mono muted">${esc(r.hora)}</span></div>
+        <p class="label-sm muted tnum">${txtPontos(r.pontos || [])}</p>
+        <div class="row" style="justify-content:flex-start;gap:var(--g-sm);flex-wrap:wrap">${(r.pontos || []).length ? `<button class="btn ghost nav-btn" data-act="rota-ver" data-id="${esc(String(r.id))}">${icon('map')} Ver no mapa</button>` : ''}${motorista() || ROTAS_DEMO.includes(r) ? '' : `<button class="btn ghost nav-btn" data-act="rota-pinos" data-id="${esc(String(r.id))}">${icon('add_location_alt')} ${(r.pontos || []).length ? 'Editar pinos' : 'Colocar pinos'}</button>`}</div></article>`).join('')}</div></section>`;
     const main = `<section class="row"><div class="stack-xs"><h1 class="h-md">Rotas em <em>${CONFIG.cidade}</em></h1><span class="label-sm muted">${rs.filter(r => r.ativa).length} ${rs.filter(r => r.ativa).length === 1 ? 'rota ativa' : 'rotas ativas'}</span></div>
       <div class="seg" role="tablist" aria-label="Modo de visualização">${tab('rmodo', 'mapa', rotasModo === 'mapa', icon('map') + 'Mapa')}${tab('rmodo', 'lista', rotasModo === 'lista', icon('list') + 'Rotas')}</div></section>
       ${rotasModo === 'mapa' ? mapa : lista}`;
@@ -677,7 +736,14 @@
       });
       if (inicioRota) L.circleMarker(inicioRota, { radius: 8, color: '#fff', weight: 3, fillColor: '#0B7A3A', fillOpacity: 1 }).addTo(mapaRota).bindPopup('A sua posição');
       if (linha.length > 1) L.polyline(linha, { color: '#0B7A3A', weight: 3, opacity: .7, dashArray: '6 6' }).addTo(mapaRota);
-      if (linha.length) mapaRota.fitBounds(linha, { padding: [28, 28], maxZoom: 15 }); else mapaRota.setView([ZONAS[0].lat, ZONAS[0].lng], 13);
+      const rv = rotaVista != null && rotaPorId(rotaVista), pr = (rv && rv.pontos) || [];
+      if (pr.length) {
+        L.polyline(pr, linhaRota).addTo(mapaRota);
+        pr.forEach((c, i) => L.marker(c, { icon: iconePino(i + 1), title: rv.nome + ' · pino ' + (i + 1), alt: rv.nome + ', pino ' + (i + 1) }).addTo(mapaRota)
+          .bindPopup(`<strong>${esc(rv.nome)}</strong><br>Pino ${i + 1}<br><a href="${navUrl({ lat: c[0], lng: c[1] })}" target="_blank" rel="noopener">Navegar</a>`));
+      }
+      if (pr.length) mapaRota.fitBounds(pr, { padding: [36, 36], maxZoom: 15 });
+      else if (linha.length) mapaRota.fitBounds(linha, { padding: [28, 28], maxZoom: 15 }); else mapaRota.setView([ZONAS[0].lat, ZONAS[0].lng], 13);
     });
   }
   function recarregarPro() {
@@ -876,10 +942,23 @@
     'nova-rota'() {
       formSheet('Nova rota', 'rota', `
         <div class="field"><label for="nr-n">Nome da rota</label><input class="input" id="nr-n" name="nome" required placeholder="Rota Costa do Sol"></div>
+        ${campoPinos}
         <div class="field"><label>Zonas</label>${chipGroup('zonas', ZONAS.map(z => [z.id, z.nome]))}</div>
         <div class="field"><label>Dias</label>${chipGroup('dias', DIAS.map(d => [d, d]))}</div>
         <div class="field"><label for="nr-h">Hora de saída</label><input class="input" id="nr-h" name="hora" type="time" value="07:30" required></div>
         <div class="field"><label for="nr-v">Veículo</label><select class="input" id="nr-v" name="placa">${proVeiculos().filter(v => v.status === 'ativo').map(v => `<option>${esc(v.placa)}</option>`).join('')}</select></div>`, 'Criar rota');
+      ligarPinos([], p => { // a zona do pino fica logo escolhida
+        const z = zonaMaisPerto(p[0], p[1]), b = z && sheetEl.querySelector('[data-chips="zonas"] [data-v="' + z.id + '"]');
+        if (b) b.setAttribute('aria-pressed', 'true');
+      });
+    },
+    'rota-ver'(el) { verRota(el.dataset.id); window.scrollTo(0, 0); },
+    'rota-ocultar'() { rotaVista = null; render(); },
+    'rota-pinos'(el) {
+      const r = rotaPorId(el.dataset.id); if (!r) return;
+      pinosRotaId = r.id;
+      formSheet('Pinos · ' + esc(r.nome), 'rota-pinos', campoPinos, 'Guardar pinos');
+      ligarPinos(r.pontos || []);
     },
     'novo-veiculo'() {
       formSheet('Novo veículo', 'veiculo', `
@@ -969,8 +1048,15 @@
       case 'rota': {
         const zonas = pressed('zonas'), dias = pressed('dias');
         if (!zonas.length || !dias.length) { toast('Escolha pelo menos uma zona e um dia'); return; }
-        if (Backend.pro) { Backend.addRota({ nome: d.nome.trim(), zonas, dias, hora: d.hora, placa: d.placa }).then(() => { closeSheet(); rotasModo = 'mapa'; render(); toast('Rota criada'); }).catch(x => toast('Erro: ' + x.message)); return; }
-        S.rotasExtra.push({ id: uid('r'), nome: d.nome.trim(), zonas, dias, hora: d.hora, placa: d.placa, ativa: true }); save(); closeSheet(); rotasModo = 'mapa'; render(); toast('Rota criada'); break;
+        if (Backend.pro) { Backend.addRota({ nome: d.nome.trim(), zonas, dias, hora: d.hora, placa: d.placa, pontos: pinosLimpos() }).then(id => { verRota(id); toast('Rota criada'); }).catch(x => toast('Erro: ' + x.message)); return; }
+        const nova = { id: uid('r'), nome: d.nome.trim(), zonas, dias, hora: d.hora, placa: d.placa, ativa: true, pontos: pinosLimpos() };
+        S.rotasExtra.push(nova); save(); verRota(nova.id); toast('Rota criada'); break;
+      }
+      case 'rota-pinos': {
+        const id = pinosRotaId, ps = pinosLimpos();
+        if (Backend.pro) { Backend.pontosRota(id, ps).then(() => { verRota(id); toast('Pinos guardados'); }).catch(x => toast('Erro: ' + x.message)); return; }
+        const r = S.rotasExtra.find(x => x.id === id); if (r) { r.pontos = ps; save(); }
+        verRota(id); toast('Pinos guardados'); break;
       }
       case 'veiculo':
         if (Backend.pro) { Backend.addVeiculo({ placa: d.placa.trim().toUpperCase(), tipo: d.tipo, capacidade: d.capacidade.trim() }).then(() => { closeSheet(); render(); toast('Veículo adicionado'); }).catch(x => toast('Erro: ' + x.message)); return; }

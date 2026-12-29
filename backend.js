@@ -218,7 +218,9 @@ const Backend = (function () {
         if (B.mode === 'ambos') { await ensureSession(); await B.hydrate(); await B.loadPro(); }
         else { // apps separadas: só reutiliza uma sessão já existente; o login é feito no ecrã de entrada
           const { data: { session } } = await sb.auth.getSession();
-          if (session) {
+          // SMS obrigatório: as sessões anónimas antigas deixam de valer na app do cliente
+          if (session && B.mode === 'cliente' && CONFIG.smsObrigatorio && session.user.is_anonymous) await sb.auth.signOut();
+          else if (session) {
             B.user = session.user; B.session = true;
             if (B.mode === 'recolhedor') { if (B.user.is_anonymous) { await sb.auth.signOut(); B.session = false; B.user = null; } else await B.loadPro(); }
             else await B.hydrate();

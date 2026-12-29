@@ -638,7 +638,7 @@
     if (MODE !== 'ambos') {
       if (!booted) return viewSplash();
       if (MODE === 'cliente') {
-        if (Backend.ready() && !Backend.session && !S.loginSkip) return viewLogin();
+        if (Backend.ready() && !Backend.session && (CONFIG.smsObrigatorio || !S.loginSkip)) return viewLogin();
         if (area !== 'cliente') { area = 'cliente'; sec = S.sub ? 'inicio' : 'empresas'; }
       } else {
         if (Backend.ready() && !Backend.pro && !S.demoPro) return viewProLogin();

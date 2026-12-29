@@ -63,3 +63,9 @@ O cliente toca em "Tenho lixo para recolher"; o ponto marcado aparece no mapa do
 - **Gestor**: vê clientes, finanças, frota e rotas. **Motorista**: vê apenas as paragens ativas, a frota e as rotas (leitura). A função é escolhida no SuperAdmin ao associar a conta.
 - A morada, o telefone e o ponto exato só são enviados à empresa enquanto a paragem está ativa (lixo marcado, dia agendado ainda por recolher, ou falha por reagendar).
 - Limites: 10 códigos errados em 15 minutos; 5 pedidos por cliente em 24 horas; 60 leituras de QR por minuto (no total).
+
+## Ligar o SMS (quando houver fornecedor)
+1. Supabase → Authentication → Providers → Phone: activar e colocar as credenciais do fornecedor (nunca no código).
+2. Testar a entrada por código num telemóvel real.
+3. Em `data.js`, passar `smsObrigatorio` para `true`: desaparece o "continuar sem código" e as sessões anónimas da app do cliente terminam.
+4. Desactivar "Anonymous sign-ins" no Supabase.

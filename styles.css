@@ -1,42 +1,44 @@
 /* Recolixo — Civic Ops design system (tokens do ficheiro lixoapp_design_system.md) */
-@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block');
 
 :root {
-  --primary: #00288E; --on-primary: #FFFFFF;
-  --primary-container: #1E40AF; --on-primary-container: #FFFFFF;
-  --secondary: #006D30; --on-secondary: #FFFFFF;
-  --secondary-container: #92F5A4; --on-secondary-container: #003916;
-  --tertiary: #802A00; --tertiary-container: #FFDBCE; --on-tertiary-container: #5A1B00;
-  --error: #BA1A1A; --error-container: #FFDAD6; --on-error-container: #93000A;
-  --background: #FBF8FF; --surface: #FBF8FF; --surface-dim: #DAD9E3;
-  --surface-lowest: #FFFFFF; --surface-low: #F4F2FC; --surface-container: #EEEDF7;
-  --surface-high: #E8E7F1; --surface-highest: #E3E1EB;
-  --on-surface: #1A1B22; --on-surface-variant: #444653;
-  --outline: #757684; --outline-variant: #C4C5D5;
+  /* Paleta da landing (index.html): papel, tinta e verde */
+  --primary: #0B7A3A; --on-primary: #FFFFFF;
+  --primary-container: #0B7A3A; --on-primary-container: #FFFFFF;
+  --secondary: #0B7A3A; --on-secondary: #FFFFFF;
+  --secondary-container: #D7EAD9; --on-secondary-container: #0B3D1D;
+  --tertiary: #8A4B2A; --tertiary-container: #F3DCCB; --on-tertiary-container: #4A2410;
+  --error: #A33B1F; --error-container: #F5D9CF; --on-error-container: #5C1B08;
+  --background: #EFE9DF; --surface: #EFE9DF; --surface-dim: #E4DDD0;
+  --surface-lowest: #F6F2EA; --surface-low: #EFE9DF; --surface-container: #E9E2D5;
+  --surface-high: #E2DACD; --surface-highest: #D9D1C2;
+  --on-surface: #0D1511; --on-surface-variant: #3D4640;
+  --outline: #6B7068; --outline-variant: #CFC7B8;
 
   --r-sm: 4px; --r: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 24px; --r-full: 9999px;
   --g-xs: 4px; --g-sm: 8px; --g-md: 12px; --g-lg: 16px; --g-xl: 20px; --section: 24px; --margin: 16px;
 
-  --font-display: 'Outfit', system-ui, sans-serif;
-  --font-body: 'Hanken Grotesk', system-ui, sans-serif;
-  --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
+  --font-display: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --font-serif: 'Instrument Serif', 'Times New Roman', serif;
   --t-state: 120ms ease-out;
   --t-enter: 220ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #B8C4FF; --on-primary: #002584;
-    --secondary: #79DB8D; --on-secondary: #003916;
-    --secondary-container: #005323; --on-secondary-container: #95F8A7;
-    --tertiary: #FFB59A; --tertiary-container: #802A00; --on-tertiary-container: #FFDBCE;
-    --error: #FFB4AB; --error-container: #93000A; --on-error-container: #FFDAD6;
-    --background: #12131A; --surface: #12131A; --surface-dim: #12131A;
-    --surface-lowest: #0D0E14; --surface-low: #1A1B22; --surface-container: #1E1F26;
-    --surface-high: #282A31; --surface-highest: #33343C;
-    --on-surface: #E3E1EB; --on-surface-variant: #C4C5D5;
-    --outline: #8E909F; --outline-variant: #444653;
+    --primary: #43D17E; --on-primary: #07100B;
+    --secondary: #43D17E; --on-secondary: #07100B;
+    --secondary-container: #17402A; --on-secondary-container: #B9F2CD;
+    --tertiary: #F0B49A; --tertiary-container: #4A2410; --on-tertiary-container: #F3DCCB;
+    --error: #FF9B7A; --error-container: #5C1B08; --on-error-container: #F5D9CF;
+    --background: #07100B; --surface: #07100B; --surface-dim: #050B07;
+    --surface-lowest: #0F1A13; --surface-low: #0B1610; --surface-container: #13201A;
+    --surface-high: #1A2A21; --surface-highest: #22332A;
+    --on-surface: #E9E6DD; --on-surface-variant: #B9C2B9;
+    --outline: #7D8A80; --outline-variant: #2A3A30;
   }
 }
 
@@ -182,7 +184,7 @@ a.card.link.green:hover { border-color: var(--secondary); }
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--g-sm); width: 100%;
-  padding: var(--g-md) var(--g-lg); border-radius: var(--r-md); min-height: 44px;
+  padding: var(--g-md) var(--g-lg); border-radius: var(--r-full); min-height: 48px;
   background: var(--primary); color: var(--on-primary); font: 600 14px/20px var(--font-body); letter-spacing: .1px;
   transition: background var(--t-state), opacity var(--t-state);
 }
@@ -285,3 +287,7 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 /* Alertas do Provedor (lixo por recolher) */
 .alerta { border-left: 4px solid var(--error); }
 .alerta .title { color: var(--error); }
+
+/* Destaques em itálico serifado, como na landing (ex.: "Contas <em>claras</em>") */
+.title em, .h-md em, .display em, h1 em, h2 em { font-family: var(--font-serif); font-style: italic; font-weight: 400; color: var(--primary); letter-spacing: -.01em; }
+.mono, .label-sm.mono { font-family: var(--font-mono); }

@@ -111,7 +111,7 @@
 
   /* ============ Arranque, login do cliente (SMS) e da empresa ============ */
   let booted = false;
-  const login = { step: 'tel', tel: '', erro: '', busy: false };
+  const login = { step: 'tel', tel: '', erro: '', busy: false, reenvio: 0 };
   const OUTRA = { cliente: ['recolhedor.html', 'É uma empresa de recolha? Abra a App Recolhedor'], recolhedor: ['./', 'É cliente? Abra a App Cliente'] };
   const outraApp = () => OUTRA[MODE] ? `<a class="label-sm c-primary" href="${OUTRA[MODE][0]}">${OUTRA[MODE][1]}</a>` : '';
   const brand = (sub) => `<div class="brand"><div class="avatar lg">${icon('recycling', '')}</div><div><span class="title">Recolixo</span><span class="label-sm muted">${sub}</span></div></div>`;
@@ -127,6 +127,7 @@
           <span class="err label-sm" style="color:var(--error)" ${login.erro ? '' : 'hidden'}>${esc(login.erro)}</span><button class="btn" type="submit" ${login.busy ? 'disabled' : ''}>${login.busy ? 'A enviar…' : 'Enviar código'}</button></form>`
         : `<form class="stack" data-form="sms-verify"><div class="field"><label for="sm-c">Código de 6 dígitos</label><input class="input mono" id="sm-c" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" required></div>
           <span class="err label-sm" style="color:var(--error)" ${login.erro ? '' : 'hidden'}>${esc(login.erro)}</span><button class="btn" type="submit" ${login.busy ? 'disabled' : ''}>${login.busy ? 'A confirmar…' : 'Confirmar'}</button>
+          <button class="btn ghost" type="button" data-act="sms-reenviar" ${login.reenvio > Date.now() ? 'disabled' : ''}>${login.reenvio > Date.now() ? 'Reenviar em ' + Math.ceil((login.reenvio - Date.now()) / 1000) + ' s' : 'Reenviar código'}</button>
           <button class="btn ghost" type="button" data-act="sms-voltar">Mudar o número</button></form>`}
         ${CONFIG.smsObrigatorio ? '' : `<button class="btn ghost" data-act="sms-skip">Continuar sem código (modo de demonstração)</button>`}
       </main><footer class="row divider">${outraApp()}</footer></div>` };
@@ -576,7 +577,7 @@
   function proShell(active, main, dockHtml) {
     const e = proEmpresa();
     return `<div class="view"><header class="topbar"><div class="brand"><div class="avatar">${icon('recycling', '')}</div>
-      <div><span class="title">${esc(e.nome)}</span><span class="label-sm muted">Parceiro Recolixo</span></div></div>${Backend.pro ? `<button class="icon-btn" aria-label="Terminar sessão" data-act="sair-pro">${icon('logout')}</button>` : switchBtn()}</header>
+      <div><span class="title">${esc(e.nome)}</span><span class="label-sm muted">Empresa de recolha</span></div></div>${Backend.pro ? `<button class="icon-btn" aria-label="Terminar sessão" data-act="sair-pro">${icon('logout')}</button>` : switchBtn()}</header>
       ${tabsNav('Navegação do Provedor', motorista() ? PRO_TABS.filter(t => t[0] === 'rotas') : PRO_TABS, active)}<main class="main">${alertasPro()}${main}</main>${dockHtml || ''}</div>`;
   }
   const pStatus = c => c.pago ? badge('Pago') : badge('Pendente', 'error');
@@ -584,7 +585,7 @@
   function viewProDashboard() {
     const cs = proClientes(), fin = proFinance(), e = proEmpresa();
     const kpi = (l, ic, v, cls) => `<article class="card kpi"><div class="row"><span class="label-sm muted">${l}</span>${icon(ic, cls || 'c-primary')}</div><p class="h-lg tnum ${cls === 'c-secondary' ? 'c-secondary' : ''}" style="font-size:${String(v).length > 9 ? 20 : 24}px">${v}</p></article>`;
-    const week = 'Lote semanal #' + Math.ceil((((new Date()) - new Date(new Date().getFullYear(), 0, 1)) / 864e5 + 1) / 7);
+    const week = 'Repasse de ' + new Date().toLocaleDateString('pt-MZ', { month: 'long', year: 'numeric', timeZone: 'Africa/Maputo' });
     const demoBanner = Backend.pro ? '' : `<div class="note">${icon('info')}<div class="stack-sm"><p class="label-sm">Dados de demonstração.${Backend.ready() ? ' Entre com a conta da sua empresa para ver clientes e repasses reais.' : ''}</p>${Backend.ready() ? '<button class="btn ghost" data-act="pro-login">Entrar com conta da empresa</button>' : ''}</div></div>`;
     const avisos = Backend.pro && Backend.pro.avisos && Backend.pro.avisos.length ? `<section class="stack"><h2 class="title">Falhas reportadas por clientes</h2>${Backend.pro.avisos.map(a => `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc((a.cliente && a.cliente.nome) || 'Cliente')}</h3><p class="body muted">${esc(MOTIVOS[a.motivo] || 'Falha')} · reagendar até ${esc(new Date(a.prazo).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</p></div>${badge('Reagendar', 'warn')}</article>`).join('')}<p class="label-sm muted">Recolha o quanto antes e confirme com o código do cliente. Enquanto isso o repasse deste cliente fica retido.</p></section>` : '';
     const main = demoBanner + avisos + `<section class="stack"><div class="row"><h1 class="h-md">Resumo de hoje</h1><span class="label-sm muted">${[...new Set(cs.map(c => zonaNome(c.zona)))].slice(0, 2).join(' · ')}</span></div>
@@ -838,6 +839,11 @@
     'sair-cli'() { Backend.cliLogout().catch(() => {}).then(() => { S = Object.assign({}, DEFAULT_STATE); save(); location.hash = '#/'; login.step = 'tel'; login.tel = ''; login.erro = ''; render(); toast('Sessão terminada'); }); },
     'sms-skip'() { S.loginSkip = true; save(); Backend.skipSms().catch(() => {}).then(() => { render(); }); render(); },
     'sms-voltar'() { login.step = 'tel'; login.erro = ''; render(); },
+    'sms-reenviar'() {
+      login.reenvio = Date.now() + 60000; login.erro = ''; render();
+      setTimeout(render, 60000);
+      Backend.smsSend(login.tel).catch(x => { login.erro = x.message; render(); });
+    },
     'pro-login'() {
       openSheet(`<div class="row"><h2 class="h-md">Conta da empresa</h2><button class="icon-btn" aria-label="Fechar" data-act="close">${icon('close')}</button></div>
         <form class="stack" data-form="pro-login"><div class="field"><label for="pl-e">Email</label><input class="input" id="pl-e" name="email" type="email" required autocomplete="username"></div>

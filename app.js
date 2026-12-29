@@ -309,7 +309,7 @@
   let sortBy = 'preco';
   function viewClienteEmpresas() {
     const z = S.zona;
-    const locCard = `<section class="card flush" aria-label="Localização marcada">
+    const locCard = `<section class="card flush ${z ? 'cheio' : ''}" aria-label="Localização marcada">
       <div class="card-head row" style="justify-content:flex-start;gap:var(--g-md)">
         <div class="avatar lg" style="border-radius:50%">${icon('location_on')}</div>
         <div class="stack-xs grow"><span class="label-sm c-primary">${z ? 'Ponto de recolha marcado' : 'Sem localização'}</span>
@@ -595,7 +595,7 @@
 
   function viewProDashboard() {
     const cs = proClientes(), fin = proFinance(), e = proEmpresa();
-    const kpi = (l, ic, v, cls) => `<article class="card kpi"><div class="row"><span class="label-sm muted">${l}</span>${icon(ic, cls || 'c-primary')}</div><p class="h-lg tnum ${cls === 'c-secondary' ? 'c-secondary' : ''}" style="font-size:${String(v).length > 9 ? 20 : 24}px">${v}</p></article>`;
+    const kpi = (l, ic, v, cls) => `<article class="card kpi ${cls === 'c-secondary' ? 'cheio' : ''}"><div class="row"><span class="label-sm muted">${l}</span>${icon(ic, cls || 'c-primary')}</div><p class="h-lg tnum ${cls === 'c-secondary' ? 'c-secondary' : ''}" style="font-size:${String(v).length > 9 ? 20 : 24}px">${v}</p></article>`;
     const week = 'Repasse de ' + new Date().toLocaleDateString('pt-MZ', { month: 'long', year: 'numeric', timeZone: 'Africa/Maputo' });
     const demoBanner = Backend.pro ? '' : `<div class="note">${icon('info')}<div class="stack-sm"><p class="label-sm">Dados de demonstração.${Backend.ready() ? ' Entre com a conta da sua empresa para ver clientes e repasses reais.' : ''}</p>${Backend.ready() ? '<button class="btn ghost" data-act="pro-login">Entrar com conta da empresa</button>' : ''}</div></div>`;
     const avisos = Backend.pro && Backend.pro.avisos && Backend.pro.avisos.length ? `<section class="stack"><h2 class="title">Falhas reportadas por clientes</h2>${Backend.pro.avisos.map(a => `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc((a.cliente && a.cliente.nome) || 'Cliente')}</h3><p class="body muted">${esc(MOTIVOS[a.motivo] || 'Falha')} · reagendar até ${esc(new Date(a.prazo).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</p></div>${badge('Reagendar', 'warn')}</article>`).join('')}<p class="label-sm muted">Recolha o quanto antes e confirme com o código do cliente. Enquanto isso o repasse deste cliente fica retido.</p></section>` : '';
@@ -627,7 +627,7 @@
   const kmPontos = ps => ps.reduce((a, p, i) => i ? a + Rota.km(ps[i - 1], p) : 0, 0);
   const txtPontos = ps => ps.length ? ps.length + (ps.length === 1 ? ' pino' : ' pinos') + (ps.length > 1 ? ' · ~' + kmPontos(ps).toFixed(1) + ' km em linha reta' : '') : 'Sem pinos no mapa';
   const iconePino = n => L.divIcon({ className: '', html: `<span class="pin-r"><b><i>${n}</i></b></span>`, iconSize: [44, 44], iconAnchor: [22, 40] });
-  const linhaRota = { color: '#0D1511', weight: 3, opacity: .75 };
+  const linhaRota = { color: '#1E3A8A', weight: 3, opacity: .75 };
 
   /* Escolher os pinos de uma rota: tocar no mapa coloca, arrastar move, tocar no pino remove */
   const campoPinos = `<div class="field"><span class="label-sm muted" id="pr-l">Pinos da rota, por ordem de passagem</span>
@@ -734,8 +734,8 @@
         const ic = L.divIcon({ className: '', html: `<span class="pin-n ${c.lixo ? '' : 'agenda'}">${i + 1}</span>`, iconSize: [32, 32], iconAnchor: [16, 16] });
         L.marker([c.lat, c.lng], { icon: ic, title: c.nome, alt: 'Paragem ' + (i + 1) + ': ' + c.nome }).addTo(mapaRota).bindPopup(`<strong>${esc(c.nome)}</strong><br>${esc(c.endereco)}<br><a href="${navUrl(c)}" target="_blank" rel="noopener">Navegar</a>`);
       });
-      if (inicioRota) L.circleMarker(inicioRota, { radius: 8, color: '#fff', weight: 3, fillColor: '#0B7A3A', fillOpacity: 1 }).addTo(mapaRota).bindPopup('A sua posição');
-      if (linha.length > 1) L.polyline(linha, { color: '#0B7A3A', weight: 3, opacity: .7, dashArray: '6 6' }).addTo(mapaRota);
+      if (inicioRota) L.circleMarker(inicioRota, { radius: 8, color: '#fff', weight: 3, fillColor: '#006B2C', fillOpacity: 1 }).addTo(mapaRota).bindPopup('A sua posição');
+      if (linha.length > 1) L.polyline(linha, { color: '#006B2C', weight: 3, opacity: .7, dashArray: '6 6' }).addTo(mapaRota);
       const rv = rotaVista != null && rotaPorId(rotaVista), pr = (rv && rv.pontos) || [];
       if (pr.length) {
         L.polyline(pr, linhaRota).addTo(mapaRota);

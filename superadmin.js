@@ -88,7 +88,7 @@
       <div class="card kpi hl"><div class="lbl"><span>A repassar às empresas</span>${ic('account_balance')}</div><div class="big grn">${money(r.a_repassar)}<small class="muted">${money(r.repassado)} já repassado</small></div></div></div>
       <div class="g2"><div class="card"><h2>Operação &amp; Subscrições</h2><div class="stats">${stat('Empresas ativas', r.empresas_ativas + ' / ' + r.empresas)}${stat('Subscrições ativas', r.subscricoes_ativas)}${stat('Faturas pagas', r.faturas_pagas, 'grn')}${stat('Faturas pendentes', r.faturas_pendentes, 'org')}</div></div>
       <div class="card"><h2>Contas &amp; Utilizadores</h2><div class="stats">${stat('Clientes', r.clientes)}${stat('Visitantes', r.visitantes)}${stat('Contas de empresa', r.contas_empresa)}${stat('SuperAdmins', r.superadmins, 'blu')}${stat('Contas suspensas', r.suspensos, Number(r.suspensos) ? 'org' : '')}</div></div></div>
-      <div class="tbl"><div class="hd"><div><h2 style="font:600 20px/26px Outfit,sans-serif;margin:0">Repasses por empresa de recolha</h2><p>Valor líquido (${100 - p}%) após deduzir a comissão Recolixo (${p}%). Só entram faturas pagas ainda não repassadas.</p></div></div>
+      <div class="tbl"><div class="hd"><div><h2 style="font:600 20px/26px Plus Jakarta Sans,sans-serif;margin:0">Repasses por empresa de recolha</h2><p>Valor líquido (${100 - p}%) após deduzir a comissão Recolixo (${p}%). Só entram faturas pagas ainda não repassadas.</p></div></div>
         <div class="scroll"><table><thead><tr><th>Empresa</th><th>Clientes</th><th>Cobrado</th><th>Comissão (${p}%)</th><th>A repassar</th><th class="n">Ação</th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="muted">Sem empresas</td></tr>'}</tbody></table></div></div>
       <div class="tbl"><div class="hd"><h2>Comprovativos recentes</h2><span class="muted">${D.hist.length} repasses registados</span></div>
         <div class="scroll"><table><thead><tr><th>Referência</th><th>Empresa</th><th>Valor</th><th>Data</th><th>Estado</th><th></th></tr></thead><tbody>${hist || '<tr><td colspan="6" class="muted">Ainda sem repasses registados</td></tr>'}</tbody></table></div></div>
@@ -135,7 +135,7 @@
     const q = qrcode(0, 'M'); q.addData(text); q.make();
     const n = q.getModuleCount(), m = 2; let p = '';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += `M${c + m} ${r + m}h1v1h-1z`;
-    return `<svg viewBox="0 0 ${n + m * 2} ${n + m * 2}" shape-rendering="crispEdges" role="img" aria-label="Código QR Recolixo"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#00288E"/></svg>`;
+    return `<svg viewBox="0 0 ${n + m * 2} ${n + m * 2}" shape-rendering="crispEdges" role="img" aria-label="Código QR Recolixo"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#006B2C"/></svg>`;
   }
   function current() { // brochura em pré-visualização
     const it = Q.sel ? D.bro.itens.find(b => b.codigo === Q.sel) : null;

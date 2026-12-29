@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Recolixo — recolha de lixo em Maputo, marcada no telemóvel</title>
 <meta name="description" content="Leia o QR da brochura, marque a sua casa e escolha a empresa de recolha da sua zona. Pague na app; o Recolixo repassa à empresa e confirma cada recolha.">
-<meta name="theme-color" content="#efe9df">
+<meta name="theme-color" content="#F4FCF0">
 <meta property="og:title" content="Recolixo — recolha de lixo em Maputo">
 <meta property="og:description" content="QR no portão, empresa da sua zona, pagamento na app e recolha confirmada nas duas pontas.">
 <meta property="og:type" content="website">
@@ -18,23 +18,23 @@
 <meta property="og:image" content="https://tbbv258.github.io/lixo-app/marca/icone-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Spline+Sans:wght@400;500;600;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/lenis@1.3.11/dist/lenis.css">
 <style>
 :root {
-  --paper: #efe9df;
-  --paper-2: #e6dfd2;
-  --card: #f6f2ea;
-  --ink: #0d1511;
-  --ink-soft: rgba(13, 21, 17, .62);
-  --line: rgba(13, 21, 17, .14);
-  --accent: #0b7a3a;
-  --accent-on-dark: #43d17e;
-  --night: #07100b;
-  --sea: #dfe6df;
-  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --serif: 'Instrument Serif', 'Times New Roman', serif;
-  --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --paper: #F4FCF0;
+  --paper-2: #E9F0E5;
+  --card: #FFFFFF;
+  --ink: #171D16;
+  --ink-soft: rgba(23,29,22, .62);
+  --line: rgba(23,29,22, .14);
+  --accent: #006B2C;
+  --accent-on-dark: #62DF7D;
+  --night: #0E150F;
+  --sea: #D3EEF8;
+  --font: 'Spline Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --mono: 'Red Hat Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --out: cubic-bezier(.16, 1, .3, 1);
   --pad: clamp(20px, 4vw, 56px);
 }
@@ -44,7 +44,8 @@ body { font-family: var(--font); font-size: 17px; line-height: 1.55; letter-spac
 img, svg { display: block; max-width: 100%; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
-em.serif { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.01em; color: var(--accent); }
+h1, h2, h3, .nav__brand, .brochure__title, .mark { font-family: var(--display); }
+em.serif { font-style: normal; color: var(--accent); }
 .mono { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
 .soft { color: var(--ink-soft); }
 .wrap { padding-inline: var(--pad); max-width: 1480px; margin-inline: auto; }
@@ -69,7 +70,7 @@ em.serif { font-family: var(--serif); font-style: italic; font-weight: 400; lett
 .btn:hover { transform: translateY(-2px); }
 .btn--solid { background: var(--ink); color: var(--paper); }
 .btn--ghost { border-color: var(--line); background: transparent; color: var(--ink); }
-.btn--ghost:hover { background: rgba(13,21,17,.06); }
+.btn--ghost:hover { background: rgba(23,29,22,.06); }
 .btn--accent { background: var(--accent-on-dark); color: var(--night); }
 .btn--line-dark { border-color: rgba(255,255,255,.28); color: #fff; }
 .btn--line-dark:hover { background: rgba(255,255,255,.08); }
@@ -78,12 +79,11 @@ em.serif { font-family: var(--serif); font-style: italic; font-weight: 400; lett
 .hero { min-height: 100svh; position: relative; display: grid; align-content: end; padding: 120px 0 clamp(28px, 5vh, 56px); }
 .hero__grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr); gap: clamp(24px, 5vw, 80px); align-items: end; }
 .hero h1 { font-size: clamp(46px, 8.2vw, 118px); line-height: .94; letter-spacing: -.045em; font-weight: 700; margin: 18px 0 28px; }
-.hero h1 em.serif { font-size: 1.04em; }
 .hero p.lead { max-width: 33em; font-size: clamp(17px, 1.5vw, 20px); color: var(--ink-soft); margin: 0 0 32px; }
 .hero__cta { display: flex; flex-wrap: wrap; gap: 12px; }
 .hero__top { position: absolute; top: 92px; left: 0; right: 0; }
 .hero__top .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.brochure { justify-self: end; width: min(100%, 360px); background: var(--card); border-radius: 28px; padding: 22px 22px 18px; transform: rotate(-3deg); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 1px 0 var(--line), 0 24px 40px -28px rgba(13,21,17,.35); }
+.brochure { justify-self: end; width: min(100%, 360px); background: var(--card); border-radius: 28px; padding: 22px 22px 18px; transform: rotate(-3deg); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 1px 0 var(--line), 0 24px 40px -28px rgba(23,29,22,.35); }
 .brochure__qr { aspect-ratio: 1; width: 100%; background: #fff; border-radius: 6px; padding: 14px; }
 .brochure__qr svg { width: 100%; height: 100%; }
 .brochure__cap { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; }
@@ -114,14 +114,14 @@ em.serif { font-family: var(--serif); font-style: italic; font-weight: 400; lett
 .map { position: relative; width: 100%; height: min(78svh, 720px); }
 .map svg { width: 100%; height: 100%; -webkit-mask-image: radial-gradient(ellipse 80% 78% at 55% 50%, #000 58%, transparent 100%); mask-image: radial-gradient(ellipse 80% 78% at 55% 50%, #000 58%, transparent 100%); }
 .map .sea { fill: var(--sea); }
-.map .coast { fill: none; stroke: rgba(13,21,17,.22); stroke-width: 1.5; }
-.map .street { stroke: rgba(13,21,17,.09); stroke-width: 1; }
-.map .ghost { fill: none; stroke: rgba(13,21,17,.2); stroke-width: 1.5; stroke-dasharray: 3 6; }
+.map .coast { fill: none; stroke: rgba(23,29,22,.22); stroke-width: 1.5; }
+.map .street { stroke: rgba(23,29,22,.09); stroke-width: 1; }
+.map .ghost { fill: none; stroke: rgba(23,29,22,.2); stroke-width: 1.5; stroke-dasharray: 3 6; }
 .map .leg { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .map .leg--ink { stroke: var(--ink); }
-.map .node { fill: var(--paper); stroke: rgba(13,21,17,.55); stroke-width: 1.5; }
+.map .node { fill: var(--paper); stroke: rgba(23,29,22,.55); stroke-width: 1.5; }
 .map .node--on { fill: var(--ink); stroke: var(--ink); }
-.map text { font-family: var(--mono); font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; fill: rgba(13,21,17,.55); }
+.map text { font-family: var(--mono); font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; fill: rgba(23,29,22,.55); }
 .map text.on { fill: var(--ink); }
 .map .rider-halo { fill: var(--accent); opacity: .22; }
 .map .rider-dot { fill: var(--ink); }
@@ -419,7 +419,7 @@ html.lenis, html.lenis body { height: auto; }
       out += '<path fill-rule="evenodd" d="M' + p[0] + ' ' + p[1] + 'h7v7h-7zM' + (p[0] + 1) + ' ' + (p[1] + 1) + 'v5h5v-5z"/>';
       out += '<rect x="' + (p[0] + 2) + '" y="' + (p[1] + 2) + '" width="3" height="3"/>';
     });
-    svg.setAttribute('fill', '#0d1511'); svg.innerHTML = out;
+    svg.setAttribute('fill', '#171D16'); svg.innerHTML = out;
   }
 
   /* ---------- schematic streets ---------- */

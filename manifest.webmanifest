@@ -4,8 +4,8 @@
   "description": "Recolha de lixo simples na sua zona",
   "start_url": "./cliente.html",
   "display": "standalone",
-  "background_color": "#EFE9DF",
-  "theme_color": "#EFE9DF",
+  "background_color": "#F4FCF0",
+  "theme_color": "#F4FCF0",
   "lang": "pt",
   "icons": [
     { "src": "marca/icone-192.png", "sizes": "192x192", "type": "image/png" },

@@ -1,29 +1,28 @@
-/* Recolixo — estilo das apps, com a paleta e os tipos da landing (index.html) */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Recolixo — estilo das apps, sistema de design do Stitch, alinhado com o logótipo */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&family=Spline+Sans:wght@400;500;600&family=Red+Hat+Mono:wght@500;600&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block');
 
 :root {
   color-scheme: only light; /* sempre claro, como a landing */
-  /* Paleta da landing (index.html): papel, tinta e verde */
-  --primary: #0B7A3A; --on-primary: #FFFFFF;
-  --primary-container: #0B7A3A; --on-primary-container: #FFFFFF;
-  --secondary: #0B7A3A; --on-secondary: #FFFFFF;
-  --secondary-container: #D7EAD9; --on-secondary-container: #0B3D1D;
-  --tertiary: #8A4B2A; --tertiary-container: #F3DCCB; --on-tertiary-container: #4A2410;
-  --error: #A33B1F; --error-container: #F5D9CF; --on-error-container: #5C1B08;
-  --background: #EFE9DF; --surface: #EFE9DF; --surface-dim: #E4DDD0;
-  --surface-lowest: #F6F2EA; --surface-low: #EFE9DF; --surface-container: #E9E2D5;
-  --surface-high: #E2DACD; --surface-highest: #D9D1C2;
-  --on-surface: #0D1511; --on-surface-variant: #3D4640;
-  --outline: #6B7068; --outline-variant: #CFC7B8;
+  /* Marca Recolixo (Stitch): verde e azul-cobalto do logótipo, ciano nas rotas */
+  --primary: #006B2C; --on-primary: #FFFFFF;
+  --primary-container: #00873A; --on-primary-container: #FFFFFF;
+  --secondary: #4059AA; --on-secondary: #FFFFFF;
+  --secondary-container: #DCE1FF; --on-secondary-container: #00164E;
+  --tertiary: #00647C; --on-tertiary: #FFFFFF; --tertiary-container: #D3EEF8; --on-tertiary-container: #003543;
+  --error: #BA1A1A; --error-container: #FFDAD6; --on-error-container: #93000A;
+  --background: #F4FCF0; --surface: #F4FCF0; --surface-dim: #D5DCD1;
+  --surface-lowest: #FFFFFF; --surface-low: #EFF6EA; --surface-container: #E9F0E5;
+  --surface-high: #E3EADF; --surface-highest: #DDE5D9;
+  --on-surface: #171D16; --on-surface-variant: #3E4A3D;
+  --outline: #6E7B6C; --outline-variant: #BDCABA;
 
   --r-sm: 4px; --r: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 24px; --r-full: 9999px;
   --g-xs: 4px; --g-sm: 8px; --g-md: 12px; --g-lg: 16px; --g-xl: 20px; --section: 24px; --margin: 16px;
 
-  --font-display: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --font-serif: 'Instrument Serif', 'Times New Roman', serif;
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Spline Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Red Hat Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --t-state: 120ms ease-out;
   --t-enter: 220ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -173,11 +172,11 @@ a.card.link.green:hover { border-color: var(--secondary); }
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--g-sm); width: 100%;
-  padding: var(--g-md) var(--g-lg); border-radius: var(--r-full); min-height: 48px;
+  padding: var(--g-md) var(--g-lg); border-radius: var(--r-md); min-height: 48px;
   background: var(--primary); color: var(--on-primary); font: 600 14px/20px var(--font-body); letter-spacing: .1px;
   transition: background var(--t-state), opacity var(--t-state);
 }
-.btn:hover { background: var(--primary-container); }
+.btn:hover { background: #005522; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn.lg { padding: var(--g-lg) var(--g-xl); }
 .btn.ghost { background: var(--surface-low); color: var(--on-surface); border: 1px solid var(--outline-variant); }
@@ -269,19 +268,27 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 
 /* mapa das paragens */
 .map.map-rota { height: 320px; border: 0; border-radius: 0; position: relative; z-index: 0; }
-.pin-n { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: #0B7A3A; color: #fff; border: 2px solid #fff; font: 700 13px/1 var(--font-body); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
-.pin-n.agenda { background: #fff; color: #0B7A3A; border-color: #0B7A3A; }
+.pin-n { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: #006B2C; color: #fff; border: 2px solid #fff; font: 700 13px/1 var(--font-body); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.pin-n.agenda { background: #fff; color: #006B2C; border-color: #006B2C; }
 .btn.nav-btn { width: auto; flex: 1 1 96px; min-height: 44px; text-decoration: none; }
 
 /* Alertas do Provedor (lixo por recolher) */
 .alerta { border-left: 4px solid var(--error); }
 .alerta .title { color: var(--error); }
 
-/* Destaques em itálico serifado, como na landing (ex.: "Contas <em>claras</em>") */
-.title em, .h-md em, .display em, h1 em, h2 em { font-family: var(--font-serif); font-style: italic; font-weight: 400; color: var(--primary); letter-spacing: -.01em; }
+/* Destaques nos títulos: cor da marca, sem mudar de letra */
+.title em, .h-md em, .display em, h1 em, h2 em { font-style: normal; color: var(--primary); }
+
+/* Cartão cheio em verde, para o dado mais importante do ecrã */
+.card.cheio { background: #007A33; border-color: #007A33; color: #fff; }
+.card.cheio .muted, .card.cheio .c-primary, .card.cheio .c-secondary, .card.cheio .title, .card.cheio .body { color: #fff; }
+.card.cheio .card-head { background: none; border-color: rgb(255 255 255 / .3); }
+.card.cheio .avatar { background: #005522; color: #fff; }
+.card.cheio .btn.text { color: #fff; text-decoration: underline; }
+.card.cheio .badge { background: #005522; color: #fff; }
 .mono, .label-sm.mono { font-family: var(--font-mono); }
 
-/* Pinos das rotas programadas (tinta, em gota) — distintos das paragens de clientes (verde, redondas) */
+/* Pinos das rotas programadas (azul do logótipo, em gota) — distintos das paragens de clientes (verde, redondas) */
 .pin-r { width: 44px; height: 44px; display: grid; place-items: center; }
-.pin-r b { width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #0D1511; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(13,21,17,.4); display: grid; place-items: center; }
+.pin-r b { width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #1E3A8A; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(13,21,17,.4); display: grid; place-items: center; }
 .pin-r i { transform: rotate(45deg); color: #fff; font: normal 700 13px/1 var(--font-body); }

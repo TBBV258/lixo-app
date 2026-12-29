@@ -281,3 +281,7 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 .pin-n { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: #00288E; color: #fff; border: 2px solid #fff; font: 700 13px/1 var(--font-body); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
 .pin-n.agenda { background: #fff; color: #00288E; border-color: #00288E; }
 .btn.nav-btn { width: auto; flex: 1 1 96px; min-height: 44px; text-decoration: none; }
+
+/* Alertas do Provedor (lixo por recolher) */
+.alerta { border-left: 4px solid var(--error); }
+.alerta .title { color: var(--error); }

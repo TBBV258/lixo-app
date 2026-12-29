@@ -49,7 +49,10 @@ As duas partilham `data.js`, `backend.js`, `app.js` e `styles.css`; o modo vem d
 
 - **Comissão por empresa**: editável no SuperAdmin (Empresas → Comissão %); vazio = taxa padrão (10%). Só as faturas por pagar assumem a nova taxa.
 
-- **Prazos**: a empresa tem 48 h para reagendar após uma falha (aviso no painel do recolhedor); a recolha confirma-se sozinha ao fim de 3 dias se o cliente não confirmar nem reportar falha. Valores em `app_config` (`prazo_reagendar_h`, `auto_confirma_dias`) e em `data.js`.
+- **Prazos**: a empresa tem 48 h para reagendar após uma falha (aviso no painel do recolhedor).
+- **Validação**: uma recolha só fica validada com uma foto cujos metadados (EXIF) sejam do próprio dia, ou com a confirmação do cliente. Não há confirmação automática.
+- **Alertas**: dentro da app, o gestor e o motorista veem os clientes com lixo marcado há mais de 24 h sem recolha validada. Não há notificações com a app fechada.
+- **Fotos**: apagam-se ao fim de 60 dias. A função `limpar-provas` corre todos os dias às 02:00 (UTC) através do `pg_cron`.
 
 ## Segurança (base de dados)
 - RLS em todas as tabelas **e** privilégios mínimos por tabela/coluna (anon/authenticated só têm o que a app usa). O código de recolha do cliente só se lê com `meu_codigo()`; ninguém edita `suspenso` nem `codigo`.

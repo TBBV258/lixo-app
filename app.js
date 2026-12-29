@@ -202,14 +202,56 @@
     const d = new Date(iso); if (isNaN(d)) return '—';
     return DIAS_CURTOS[d.getDay()] + ' · ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
+  // Lê DateTimeOriginal (ou DateTime) dos metadados EXIF do ficheiro original; devolve Date ou null
+  function lerDataFoto(buf) {
+    try {
+      const v = new DataView(buf), txt = (o, n) => String.fromCharCode(...new Uint8Array(buf, o, n));
+      if (v.getUint16(0) !== 0xFFD8) return null;
+      let off = 2;
+      while (off + 4 < v.byteLength && v.getUint8(off) === 0xFF) {
+        const marker = v.getUint8(off + 1), len = v.getUint16(off + 2);
+        if (marker === 0xE1 && txt(off + 4, 6) === 'Exif\0\0') return parseTiffData(v, off + 10);
+        if (marker === 0xDA) break;
+        off += 2 + len;
+      }
+    } catch (e) { /* ficheiro sem EXIF legível */ }
+    return null;
+  }
+  function parseTiffData(v, t) {
+    const bo = v.getUint16(t); const le = bo === 0x4949; if (bo !== 0x4949 && bo !== 0x4D4D) return null;
+    const ifd = (p) => { const map = {}, n = v.getUint16(p, le); for (let i = 0; i < n; i++) { const e = p + 2 + i * 12; map[v.getUint16(e, le)] = e; } return map; };
+    const str = (e) => {
+      const count = v.getUint32(e + 4, le), o = count > 4 ? t + v.getUint32(e + 8, le) : e + 8;
+      return String.fromCharCode(...new Uint8Array(v.buffer, o, count - 1));
+    };
+    const ifd0 = ifd(t + v.getUint32(t + 4, le));
+    let tags = ifd0;
+    if (ifd0[0x8769]) tags = Object.assign({}, ifd0, ifd(t + v.getUint32(ifd0[0x8769] + 8, le)));
+    const raw = tags[0x9003] || tags[0x0132];
+    const m = raw && str(raw).match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+    if (!m) return null;
+    // Câmaras guardam hora local; assume-se Moçambique (UTC+2)
+    const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+02:00`);
+    return isNaN(d) ? null : d;
+  }
+  function comprimirFoto(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); c.toBlob(b => b ? resolve(b) : reject(new Error('foto')), 'image/jpeg', 0.7);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('foto')); };
+      img.src = url;
+    });
+  }
   const MOTIVOS = { camiao_nao_passou: 'Camião não passou', incompleta: 'Recolha incompleta', atraso: 'Atraso superior a 4 horas' };
-  const AUTO_MS = () => CONFIG.autoConfirmaDias * 864e5;
-  function recolhaConfirmada(r) { return !!r.conf || (Date.now() - new Date(r.em).getTime() >= AUTO_MS()); }
+  // Sem confirmação automática: a recolha só fica validada por foto de hoje (metadados) ou pelo cliente
+  function recolhaConfirmada(r) { return !!(r.conf || r.val); }
   function recolhaEstado(r) {
-    if (r.conf) return '';
-    if (recolhaConfirmada(r)) return '<p class="label-sm muted">Confirmada automaticamente.</p>';
-    const dias = Math.max(1, Math.ceil((new Date(r.em).getTime() + AUTO_MS() - Date.now()) / 864e5));
-    return `<p class="label-sm muted">Confirma automaticamente em ${dias} ${dias === 1 ? 'dia' : 'dias'}.</p><div class="row" style="gap:var(--g-sm);justify-content:flex-start"><button class="btn sm" data-act="conf-recolha">Confirmar</button><button class="btn sm ghost" data-act="falha">Reportar falha</button></div>`;
+    if (recolhaConfirmada(r)) return '';
+    return `<p class="label-sm muted">Aguarda validação: o motorista envia a foto de hoje ou pode confirmar já.</p><div class="row" style="gap:var(--g-sm);justify-content:flex-start"><button class="btn sm" data-act="conf-recolha">Confirmar</button><button class="btn sm ghost" data-act="falha">Reportar falha</button></div>`;
   }
   function ocorrenciaCard() {
     const o = S.ocorrencia; if (!o) return '';
@@ -512,11 +554,30 @@
   }
 
   const motorista = () => !!(Backend.pro && Backend.pro.papel === 'motorista');
+  // Alertas dentro da app (não são notificações com a app fechada)
+  function alertasPro() {
+    const cs = (Backend.pro && Backend.pro.clientes) || [];
+    const atrasados = cs.filter(c => c.atrasado);
+    if (!atrasados.length) return '';
+    return `<section class="card alerta" role="alert"><h2 class="title">Lixo por recolher</h2>
+      <p class="body">${atrasados.length} ${atrasados.length === 1 ? 'cliente tem' : 'clientes têm'} lixo marcado há mais de 24 horas sem recolha validada: ${atrasados.map(c => esc(c.nome)).join(', ')}.</p></section>`;
+  }
+  function provasPro() {
+    const ps = (Backend.pro && Backend.pro.provas) || [];
+    if (!Backend.pro || !ps.length) return '';
+    const rows = ps.map(p => {
+      const diasRest = Math.max(0, Math.ceil(60 - (Date.now() - new Date(p.em).getTime()) / 864e5));
+      const quem = p.validada === 'foto' ? 'Validada por foto' : p.validada === 'cliente' ? 'Validada pelo cliente' : 'Aguarda validação';
+      return `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(fmtQuando(p.em))}</h3><p class="label-sm muted">${quem} · Apaga em ${diasRest} ${diasRest === 1 ? 'dia' : 'dias'}</p></div>
+        <button class="btn text" data-act="ver-prova" data-foto="${esc(p.foto)}">Ver foto</button></article>`;
+    }).join('');
+    return `<section class="stack"><h2 class="title">Provas de recolha</h2><p class="label-sm muted">As fotos apagam-se automaticamente ao fim de 60 dias.</p>${rows}</section>`;
+  }
   function proShell(active, main, dockHtml) {
     const e = proEmpresa();
     return `<div class="view"><header class="topbar"><div class="brand"><div class="avatar">${icon('recycling', '')}</div>
       <div><span class="title">${esc(e.nome)}</span><span class="label-sm muted">Parceiro Recolixo</span></div></div>${Backend.pro ? `<button class="icon-btn" aria-label="Terminar sessão" data-act="sair-pro">${icon('logout')}</button>` : switchBtn()}</header>
-      ${tabsNav('Navegação do Provedor', motorista() ? PRO_TABS.filter(t => t[0] === 'rotas') : PRO_TABS, active)}<main class="main">${main}</main>${dockHtml || ''}</div>`;
+      ${tabsNav('Navegação do Provedor', motorista() ? PRO_TABS.filter(t => t[0] === 'rotas') : PRO_TABS, active)}<main class="main">${alertasPro()}${main}</main>${dockHtml || ''}</div>`;
   }
   const pStatus = c => c.pago ? badge('Pago') : badge('Pendente', 'error');
 
@@ -535,7 +596,7 @@
       <section class="stack"><h2 class="title">Repasses via Recolixo</h2>
         <article class="card rowcard"><div class="stack-xs"><h3 class="title">${week}</h3><p class="body muted tnum">Bruto ${money(fin.bruto)} · Taxa ${money(fin.comissao)}</p></div>
           <div class="stack-xs" style="align-items:flex-end"><span class="title c-secondary tnum">${money(fin.repasse)}</span>${badge('A transferir')}</div></article></section>`;
-    return { cls: 'app', html: proShell('dashboard', main, dock({ act: 'novo-cliente', icon: 'add', label: 'Novo Cliente' }, { act: 'ir-rotas', icon: 'map', label: 'Abrir mapa de rotas' })) };
+    return { cls: 'app', html: proShell('dashboard', main + provasPro(), dock({ act: 'novo-cliente', icon: 'add', label: 'Novo Cliente' }, { act: 'ir-rotas', icon: 'map', label: 'Abrir mapa de rotas' })) };
   }
 
   let cliQuery = '';
@@ -666,6 +727,10 @@
 
   /* ============ Eventos ============ */
   const ACT = {
+    async 'ver-prova'(el) {
+      try { const url = await Backend.verFoto(el.dataset.foto); window.open(url, '_blank', 'noopener'); }
+      catch (x) { toast(x.message); }
+    },
     close: closeSheet,
     mapa: openMapSheet,
     reset() { if (confirm('Repor todos os dados de demonstração neste dispositivo?')) { S = Object.assign({}, DEFAULT_STATE); save(); location.hash = '#/'; render(); toast('Dados repostos'); } },
@@ -732,12 +797,12 @@
     },
     'confirmar-recolha'() {
       if (!Backend.pro) { toast('Entre com a conta da empresa para confirmar recolhas'); return; }
-      let cli = null, foto = null, busy = false;
+      let cli = null, foto = null, fotoData = null, fotoEstado = '', busy = false;
       const paint = root => {
         root.querySelector('#cr-body').innerHTML = `
           <div class="field"><label for="cr-c">Código do cliente</label><div class="row" style="gap:var(--g-sm)"><input class="input mono" id="cr-c" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="A1B2C3" value="${cli ? esc(cli.codigo) : ''}" ${cli ? 'readonly' : ''}><button type="button" class="btn ghost" id="cr-v" ${cli ? 'hidden' : ''}>Verificar</button></div></div>
           ${cli ? `<article class="card rowcard"><div class="stack-xs"><span class="label-sm c-primary">Paragem atual</span><h3 class="title">${esc(cli.nome)}</h3><p class="body muted">${esc(cli.endereco || '')}</p></div>${badge('Código válido')}</article>
-          <div class="field"><label for="cr-f">Foto dos contentores (opcional)</label><input class="input" id="cr-f" type="file" accept="image/*" capture="environment">${foto ? '<span class="label-sm c-primary">Foto pronta a enviar</span>' : ''}</div>
+          <div class="field"><label for="cr-f">Foto dos contentores (opcional)</label><input class="input" id="cr-f" type="file" accept="image/*" capture="environment">${foto ? `<span class="label-sm c-primary">Foto pronta a enviar</span><p class="label-sm muted">${esc(fotoEstado)}</p>` : ''}</div>
           <button class="btn" id="cr-ok" ${busy ? 'disabled' : ''}>${icon('task_alt')} Confirmar recolha concluída</button>` : ''}
           <p class="label-sm c-error" id="cr-err" hidden></p>`;
       };
@@ -751,19 +816,20 @@
           }
           if (ev.target.closest('#cr-ok') && !busy) {
             busy = true; err(''); root.querySelector('#cr-ok').disabled = true;
-            Backend.confirmarRecolha(cli.codigo, foto).then(() => { closeSheet(); toast('Recolha confirmada'); recarregarPro(); }).catch(x => { busy = false; root.querySelector('#cr-ok').disabled = false; err(x.message); });
+            Backend.confirmarRecolha(cli.codigo, foto, fotoData).then(() => { closeSheet(); toast('Recolha confirmada'); recarregarPro(); }).catch(x => { busy = false; root.querySelector('#cr-ok').disabled = false; err(x.message); });
           }
         });
-        root.addEventListener('change', ev => {
+        root.addEventListener('change', async ev => {
           if (ev.target.id !== 'cr-f' || !ev.target.files[0]) return;
-          const img = new Image(), url = URL.createObjectURL(ev.target.files[0]);
-          img.onload = () => {
-            const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-            c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-            URL.revokeObjectURL(url); c.toBlob(b => { foto = b; const l = root.querySelector('#cr-f'); if (l) l.insertAdjacentHTML('afterend', '<span class="label-sm c-primary">Foto pronta a enviar</span>'); }, 'image/jpeg', 0.7);
-          };
-          img.onerror = () => { URL.revokeObjectURL(url); err('Não foi possível ler a foto.'); };
-          img.src = url;
+          const file = ev.target.files[0];
+          const [data, blob] = await Promise.all([file.arrayBuffer().then(lerDataFoto).catch(() => null), comprimirFoto(file).catch(() => null)]);
+          if (!blob) { err('Não foi possível ler a foto.'); return; }
+          foto = blob; fotoData = data;
+          const hoje = new Date().toLocaleDateString('pt-MZ', { timeZone: 'Africa/Maputo' });
+          if (!data) fotoEstado = 'Sem data nos metadados: a recolha fica à espera da confirmação do cliente.';
+          else if (data.toLocaleDateString('pt-MZ', { timeZone: 'Africa/Maputo' }) === hoje) fotoEstado = 'Foto de hoje: a recolha fica validada.';
+          else fotoEstado = 'A foto não é de hoje: não valida a recolha. Tire uma foto nova.';
+          err(''); paint(root);
         });
       });
     },

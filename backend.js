@@ -58,12 +58,12 @@ const Backend = (function () {
     const [s, f, rc, oc, pd] = await Promise.all([
       sb.from('subscricoes').select('empresa_id,desde').eq('cliente_id', uid).eq('estado', 'ativa').maybeSingle(),
       sb.from('faturas').select('*').eq('cliente_id', uid).neq('estado', 'cancelada').order('id'),
-      sb.from('recolhas').select('id,criada_em,empresa_id,cliente_confirmou_em').eq('cliente_id', uid).order('id', { ascending: false }).limit(1),
+      sb.from('recolhas').select('id,criada_em,empresa_id,cliente_confirmou_em,validada_em,validada_por').eq('cliente_id', uid).order('id', { ascending: false }).limit(1),
       sb.from('ocorrencias').select('id,estado,motivo,valor_retido,criada_em,prazo_ate').eq('cliente_id', uid).order('id', { ascending: false }).limit(1),
       sb.from('pedidos_recolha').select('id,criado_em,empresa_id').eq('cliente_id', uid).in('estado', ['enviado', 'aceite']).order('id').limit(1)
     ]);
     if (s.error) throw s.error; if (f.error) throw f.error;
-    S.ultimaRecolha = rc.data && rc.data[0] ? { id: rc.data[0].id, em: rc.data[0].criada_em, empresaId: rc.data[0].empresa_id, conf: rc.data[0].cliente_confirmou_em } : null;
+    S.ultimaRecolha = rc.data && rc.data[0] ? { id: rc.data[0].id, em: rc.data[0].criada_em, empresaId: rc.data[0].empresa_id, conf: rc.data[0].cliente_confirmou_em, val: rc.data[0].validada_em } : null;
     S.lixo = pd.data && pd.data[0] ? { em: pd.data[0].criado_em, empresaId: pd.data[0].empresa_id } : null;
     S.ocorrencia = oc.data && oc.data[0] ? oc.data[0] : null;
     S.sub = s.data ? { empresaId: s.data.empresa_id, desde: s.data.desde } : null;
@@ -123,12 +123,13 @@ const Backend = (function () {
     const eid = m.data[0].empresa_id;
     const empresa = EMPRESAS.find(e => e.id === eid) || (await sb.from('empresas').select('*').eq('id', eid).maybeSingle()).data;
     if (!empresa) return;
-    const [f, s, v, r, oc] = await Promise.all([
+    const [f, s, v, r, oc, pr] = await Promise.all([
       sb.from('faturas').select('*').eq('empresa_id', eid),
       sb.from('subscricoes').select('cliente_id').eq('empresa_id', eid).eq('estado', 'ativa'), // vazio para motoristas
       sb.from('veiculos').select('*').eq('empresa_id', eid).order('id'),
       sb.from('rotas').select('*').eq('empresa_id', eid).order('id'),
-      sb.from('ocorrencias').select('id,cliente_id,motivo,detalhe,prazo_ate,estado').eq('empresa_id', eid).eq('estado', 'retido').order('id', { ascending: false })
+      sb.from('ocorrencias').select('id,cliente_id,motivo,detalhe,prazo_ate,estado').eq('empresa_id', eid).eq('estado', 'retido').order('id', { ascending: false }),
+      sb.from('recolhas').select('id,criada_em,foto,foto_tirada_em,validada_por').eq('empresa_id', eid).not('foto', 'is', null).order('id', { ascending: false }).limit(30)
     ]);
     if (f.error) throw f.error; if (s.error) throw s.error;
     // A localização exata só vem do servidor enquanto a paragem está ativa
@@ -137,13 +138,14 @@ const Backend = (function () {
     const hoje = nowRef();
     const paid = f.data.filter(x => x.estado === 'paga');
     const clientes = (cl.data || []).map(c => ({ id: c.id, nome: c.nome, zona: c.zona_id || '', lat: c.lat, lng: c.lng, telefone: c.telefone || '',
-      endereco: c.ativo ? (c.endereco || 'Sem morada') : 'Morada visível no dia da recolha', lixo: c.lixo, falha: c.falha, agendado: c.agendado,
+      endereco: c.ativo ? (c.endereco || 'Sem morada') : 'Morada visível no dia da recolha', lixo: c.lixo, falha: c.falha, agendado: c.agendado, aguarda: c.aguarda, atrasado: c.atrasado,
       desde: c.desde, nota: c.nota || '', recolhido: c.recolhido, dias: empresa.dias, valor: empresa.preco,
       pago: f.data.some(x => x.cliente_id === c.id && x.estado === 'paga' && x.ref === hoje) }));
     const sum = k => paid.reduce((a, x) => a + x[k], 0);
     B.pro = {
       papel: m.data[0].papel || 'gestor',
       empresa: { id: eid, nome: empresa.nome, dias: empresa.dias, periodo: empresa.periodo, preco: empresa.preco, avaliacao: Number(empresa.avaliacao), comissao: empresa.comissao == null ? null : Number(empresa.comissao) },
+      provas: (pr.data || []).map(x => ({ id: x.id, em: x.criada_em, foto: x.foto, tirada: x.foto_tirada_em, validada: x.validada_por })),
       clientes, fin: { bruto: sum('valor'), comissao: sum('comissao'), repasse: sum('repasse'), pagos: paid.length },
       avisos: (oc.data || []).map(x => ({ id: x.id, cliente: clientes.find(c => c.id === x.cliente_id), motivo: x.motivo, prazo: x.prazo_ate })),
       veiculos: (v.data || []).map(x => ({ id: x.id, placa: x.placa, tipo: x.tipo, capacidade: x.capacidade, status: x.estado })),
@@ -158,14 +160,19 @@ const Backend = (function () {
     if (r.data && r.data.erro) throw new Error(r.data.erro);
     return r.data;
   };
-  B.confirmarRecolha = async function (codigo, blob) {
+  B.verFoto = async function (path) {
+    const r = await sb.storage.from('provas').createSignedUrl(path, 300);
+    if (r.error) throw new Error('Não foi possível abrir a foto');
+    return r.data.signedUrl;
+  };
+  B.confirmarRecolha = async function (codigo, blob, dataFoto) {
     let path = null;
     if (blob) {
       path = B.pro.empresa.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
       const up = await sb.storage.from('provas').upload(path, blob, { contentType: 'image/jpeg' });
       if (up.error) throw new Error('Não foi possível enviar a foto: ' + up.error.message);
     }
-    const r = await sb.rpc('confirmar_recolha', { p_codigo: codigo, p_foto: path });
+    const r = await sb.rpc('confirmar_recolha', { p_codigo: codigo, p_foto: path, p_foto_data: dataFoto ? dataFoto.toISOString() : null });
     if (r.error) throw new Error(r.error.message);
     if (r.data && r.data.erro) throw new Error(r.data.erro);
     return r.data;

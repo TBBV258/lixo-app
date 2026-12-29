@@ -7,7 +7,8 @@
   <meta name="theme-color" content="#1A1B22">
   <title>Recolixo SuperAdmin</title>
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
-  <link rel="icon" href="marca/icone-192.png" type="image/png" sizes="192x192">
+  <link rel="icon" href="marca/favicon.png" type="image/png" sizes="48x48" media="(prefers-color-scheme: light)">
+<link rel="icon" href="marca/favicon-escuro.png" type="image/png" sizes="48x48" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" href="marca/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap">
@@ -26,8 +27,8 @@
     .in { max-width: 1280px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
     .in.t { padding-bottom: 16px; padding-top: 0; }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .mark { width: 40px; height: 40px; border-radius: 12px; background: #fff; display: grid; place-items: center; }
-    .mark img { width: 32px; height: 32px; object-fit: contain; }
+    .mark { width: 40px; height: 40px; display: grid; place-items: center; }
+    .mark img { width: 40px; height: 40px; object-fit: contain; }
     .brand b { font: 600 20px/26px 'Outfit', sans-serif; }
     .pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 9999px; font: 600 12px/16px 'Hanken Grotesk'; background: var(--s-high); color: var(--pri); border: 1px solid var(--out-v); }
     .pill.warn { background: var(--ter-c); color: var(--on-ter-c); border-color: transparent; }
@@ -122,6 +123,6 @@
   <div id="toast" role="status"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="superadmin.js?v=20261229c"></script>
+  <script src="superadmin.js?v=20261229d"></script>
 </body>
 </html>

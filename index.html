@@ -12,7 +12,8 @@
 <meta property="og:description" content="QR no portão, empresa da sua zona, pagamento na app e recolha confirmada nas duas pontas.">
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="icon" href="marca/icone-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="marca/favicon.png" type="image/png" sizes="48x48" media="(prefers-color-scheme: light)">
+<link rel="icon" href="marca/favicon-escuro.png" type="image/png" sizes="48x48" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="marca/apple-touch-icon.png">
 <meta property="og:image" content="https://tbbv258.github.io/lixo-app/marca/icone-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -53,8 +54,10 @@ em.serif { font-family: var(--serif); font-style: italic; font-weight: 400; lett
 .nav__brand { font-weight: 700; font-size: 19px; letter-spacing: -.03em; text-decoration: none; display: flex; align-items: center; gap: 8px; }
 .nav__brand i { width: 40px; height: 40px; display: block; }
 /* fora da .nav, para o blend não inverter as cores do logótipo */
-.nav__mark { position: fixed; z-index: 51; top: 18px; left: var(--pad); width: 40px; height: 40px; border-radius: 11px; background: #fff; display: grid; place-items: center; pointer-events: none; }
-.nav__mark img { width: 33px; height: 32px; }
+.nav__mark { position: fixed; z-index: 51; top: 18px; left: var(--pad); width: 40px; height: 40px; pointer-events: none; }
+.nav__mark img { position: absolute; inset: 0; width: 40px; height: 40px; transition: opacity .2s var(--out); }
+.nav__mark img + img, .nav__mark.on-night img { opacity: 0; }
+.nav__mark.on-night img + img { opacity: 1; }
 .nav__links { display: flex; gap: 28px; }
 .nav__links a, .nav__cta { text-decoration: none; font-size: 14px; font-weight: 500; }
 .nav__cta { border: 1px solid rgba(255,255,255,.7); border-radius: 999px; padding: 9px 18px; transition: background .2s var(--out), color .2s var(--out); }
@@ -197,7 +200,7 @@ html.lenis, html.lenis body { height: auto; }
 </head>
 <body>
 
-<span class="nav__mark" aria-hidden="true"><img src="marca/simbolo.png" alt=""></span>
+<span class="nav__mark" aria-hidden="true"><img src="marca/simbolo.png" alt=""><img src="marca/simbolo-escuro.png" alt=""></span>
 <header class="nav">
   <a class="nav__brand" href="#top" aria-label="Recolixo, início"><i></i>Recolixo</a>
   <nav class="nav__links" aria-label="Principal">
@@ -520,10 +523,17 @@ html.lenis, html.lenis body { height: auto; }
     if ('ResizeObserver' in window) new ResizeObserver(fit).observe(parent);
   }
 
+  // o símbolo do topo usa a versão clara quando passa sobre a secção escura
+  function navMark() {
+    var n = $('.nav__mark'), c = $('.close'); if (!n || !c) return;
+    var on = function () { var r = c.getBoundingClientRect(); n.classList.toggle('on-night', r.top < 38 && r.bottom > 38); };
+    on(); window.addEventListener('scroll', on, { passive: true }); window.addEventListener('resize', on);
+  }
+
   function init() {
     reveals(); clock(); qr(); streets(); split();
     var m = $('#mark'); if (m) fitText(m);
-    route(); start();
+    route(); start(); navMark();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.addEventListener('load', function () { if (!lenis && window.Lenis && !reduced) { try { lenis = new window.Lenis({ lerp: 0.09, smoothWheel: true, wheelMultiplier: 0.9 }); } catch (e) {} } });

@@ -84,9 +84,10 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .brand .title, .brand .label-sm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .avatar {
   width: 36px; height: 36px; border-radius: var(--r-md); display: grid; place-items: center;
-  background: #fff; border: 1px solid var(--outline-variant); flex-shrink: 0;
+  background: var(--primary); color: var(--on-primary); flex-shrink: 0;
 }
-.avatar img { width: 82%; height: 82%; object-fit: contain; }
+.avatar.logo { background: none; border-radius: 0; }
+.avatar img { width: 100%; height: 100%; object-fit: contain; }
 .brand .nome { display: block; height: 15px; width: auto; margin-bottom: 3px; }
 .avatar.lg { width: 40px; height: 40px; }
 

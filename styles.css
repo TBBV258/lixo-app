@@ -275,3 +275,9 @@ a.card.link.green:hover { border-color: var(--secondary); }
 .sticky-foot { position: sticky; bottom: 0; background: var(--surface); padding: var(--g-md) 0 max(var(--g-sm), env(safe-area-inset-bottom)); margin-top: var(--g-sm); }
 .c-error { color: var(--error, #ba1a1a); }
 input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--primary); flex: none; }
+
+/* mapa das paragens */
+.map.map-rota { height: 320px; border: 0; border-radius: 0; position: relative; z-index: 0; }
+.pin-n { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: #00288E; color: #fff; border: 2px solid #fff; font: 700 13px/1 var(--font-body); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.pin-n.agenda { background: #fff; color: #00288E; border-color: #00288E; }
+.btn.nav-btn { width: auto; flex: 1 1 96px; min-height: 44px; text-decoration: none; }

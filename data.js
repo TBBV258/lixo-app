@@ -30,12 +30,12 @@ const EMPRESAS = [
 
 // Clientes (condomínios/empresas) já servidos pela empresa de demo (id 1)
 const CLIENTES_DEMO = [
-  { id: 'd1', nome: 'Condomínio Polana Plaza',   endereco: 'Av. Julius Nyerere',   zona: 'polana',        dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true },
-  { id: 'd2', nome: 'Residência Sommerschield',  endereco: 'Rua Kenneth Kaunda',   zona: 'sommerschield', dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true },
-  { id: 'd3', nome: 'Edifício Baixa Centro',     endereco: 'Av. 25 de Setembro',   zona: 'baixa',         dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true },
-  { id: 'd4', nome: 'Condomínio Mar Azul',       endereco: 'Av. Marginal',         zona: 'polana',        dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: false },
-  { id: 'd5', nome: 'Loja Central Comercial',    endereco: 'Rua da Sé',            zona: 'baixa',         dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true },
-  { id: 'd6', nome: 'Residencial Jardim',        endereco: 'Rua Pereira do Lago',  zona: 'sommerschield', dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true }
+  { id: 'd1', nome: 'Condomínio Polana Plaza',   endereco: 'Av. Julius Nyerere',   zona: 'polana',        dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true, lat: -25.9655, lng: 32.5935, lixo: true },
+  { id: 'd2', nome: 'Residência Sommerschield',  endereco: 'Rua Kenneth Kaunda',   zona: 'sommerschield', dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true, lat: -25.9488, lng: 32.6032, lixo: true },
+  { id: 'd3', nome: 'Edifício Baixa Centro',     endereco: 'Av. 25 de Setembro',   zona: 'baixa',         dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true, lat: -25.9702, lng: 32.5718, lixo: false },
+  { id: 'd4', nome: 'Condomínio Mar Azul',       endereco: 'Av. Marginal',         zona: 'polana',        dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: false, lat: -25.9615, lng: 32.601, lixo: true },
+  { id: 'd5', nome: 'Loja Central Comercial',    endereco: 'Rua da Sé',            zona: 'baixa',         dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true, lat: -25.9668, lng: 32.5752, lixo: true },
+  { id: 'd6', nome: 'Residencial Jardim',        endereco: 'Rua Pereira do Lago',  zona: 'sommerschield', dias: ['Seg', 'Qua', 'Sex'], valor: 850, pago: true, lat: -25.9535, lng: 32.5968, lixo: false }
 ];
 
 const VEICULOS_DEMO = [

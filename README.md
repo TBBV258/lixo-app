@@ -55,3 +55,6 @@ As duas partilham `data.js`, `backend.js`, `app.js` e `styles.css`; o modo vem d
 - RLS em todas as tabelas **e** privilégios mínimos por tabela/coluna (anon/authenticated só têm o que a app usa). O código de recolha do cliente só se lê com `meu_codigo()`; ninguém edita `suspenso` nem `codigo`.
 - Tudo o que mexe em dinheiro, repasses e retenções passa por funções `SECURITY DEFINER` com verificação (`_exige_admin`, membro da empresa ou dono da conta).
 - Pendente antes de clientes reais: CAPTCHA nas contas anónimas, proteção contra palavras-passe vazadas e SMS/palavra-passe em vez de login anónimo.
+
+## Mapa de paragens (app do recolhedor → Rotas)
+O cliente toca em "Tenho lixo para recolher"; o ponto marcado aparece no mapa do recolhedor. A ordem das paragens é calculada em `rota.js` (exata até 12 paragens; aproximada acima), em linha reta. "Navegar" abre o Google Maps do telefone (sem chave de API). Confirmar a recolha com o código do cliente fecha a marcação.

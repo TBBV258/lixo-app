@@ -55,14 +55,16 @@ const Backend = (function () {
       S.zona = p.data.zona_id || S.zona; S.origem = p.data.origem || S.origem;
       if (p.data.lat != null) S.latlng = [p.data.lat, p.data.lng];
     }
-    const [s, f, rc, oc] = await Promise.all([
+    const [s, f, rc, oc, pd] = await Promise.all([
       sb.from('subscricoes').select('empresa_id,desde').eq('cliente_id', uid).eq('estado', 'ativa').maybeSingle(),
       sb.from('faturas').select('*').eq('cliente_id', uid).neq('estado', 'cancelada').order('id'),
       sb.from('recolhas').select('id,criada_em,empresa_id,cliente_confirmou_em').eq('cliente_id', uid).order('id', { ascending: false }).limit(1),
-      sb.from('ocorrencias').select('id,estado,motivo,valor_retido,criada_em,prazo_ate').eq('cliente_id', uid).order('id', { ascending: false }).limit(1)
+      sb.from('ocorrencias').select('id,estado,motivo,valor_retido,criada_em,prazo_ate').eq('cliente_id', uid).order('id', { ascending: false }).limit(1),
+      sb.from('pedidos_recolha').select('id,criado_em,empresa_id').eq('cliente_id', uid).in('estado', ['enviado', 'aceite']).order('id').limit(1)
     ]);
     if (s.error) throw s.error; if (f.error) throw f.error;
     S.ultimaRecolha = rc.data && rc.data[0] ? { id: rc.data[0].id, em: rc.data[0].criada_em, empresaId: rc.data[0].empresa_id, conf: rc.data[0].cliente_confirmou_em } : null;
+    S.lixo = pd.data && pd.data[0] ? { em: pd.data[0].criado_em, empresaId: pd.data[0].empresa_id } : null;
     S.ocorrencia = oc.data && oc.data[0] ? oc.data[0] : null;
     S.sub = s.data ? { empresaId: s.data.empresa_id, desde: s.data.desde } : null;
     S.faturas = f.data.map(mapFatura);
@@ -90,6 +92,10 @@ const Backend = (function () {
   B.pedido = async function (empresaId, nota) {
     const r = await sb.from('pedidos_recolha').insert({ cliente_id: B.user.id, empresa_id: empresaId, nota });
     if (r.error) throw r.error;
+  };
+  B.cancelarPedido = async function () {
+    const r = await sb.rpc('cliente_cancelar_pedido');
+    if (r.error) throw new Error(r.error.message);
   };
   B.avaliar = async function (empresaId, estrelas) {
     const r = await sb.from('avaliacoes').insert({ cliente_id: B.user.id, empresa_id: empresaId, estrelas });
@@ -126,12 +132,18 @@ const Backend = (function () {
     ]);
     if (f.error) throw f.error; if (s.error) throw s.error;
     const ids = s.data.map(x => x.cliente_id);
-    const pf = ids.length ? await sb.from('perfis').select('id,nome,endereco,zona_id').in('id', ids) : { data: [] };
+    const pf = ids.length ? await sb.from('perfis').select('id,nome,endereco,zona_id,lat,lng,telefone').in('id', ids) : { data: [] };
+    const pd = await sb.from('pedidos_recolha').select('cliente_id,nota,criado_em').eq('empresa_id', eid).in('estado', ['enviado', 'aceite']).order('id');
+    if (pd.error) throw pd.error;
+    const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0);
+    const rc = await sb.from('recolhas').select('cliente_id').eq('empresa_id', eid).gte('criada_em', inicioDia.toISOString());
     const hoje = nowRef();
     const paid = f.data.filter(x => x.estado === 'paga');
     const clientes = ids.map(id => {
       const p = (pf.data || []).find(x => x.id === id) || {};
-      return { id, nome: p.nome || 'Cliente Recolixo', endereco: p.endereco || 'Sem morada', zona: p.zona_id || '', dias: empresa.dias, valor: empresa.preco,
+      const ped = (pd.data || []).filter(x => x.cliente_id === id);
+      return { id, lat: p.lat, lng: p.lng, telefone: p.telefone || '', lixo: ped.length > 0, desde: ped.length ? ped[0].criado_em : null,
+        nota: ped.map(x => x.nota).filter(Boolean).join(' · '), recolhido: (rc.data || []).some(x => x.cliente_id === id), nome: p.nome || 'Cliente Recolixo', endereco: p.endereco || 'Sem morada', zona: p.zona_id || '', dias: empresa.dias, valor: empresa.preco,
         pago: f.data.some(x => x.cliente_id === id && x.estado === 'paga' && x.ref === hoje) };
     });
     const sum = k => paid.reduce((a, x) => a + x[k], 0);

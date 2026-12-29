@@ -7,7 +7,7 @@
   const KEY = 'recolixo.v1';
   const DEFAULT_STATE = {
     nome: '', telefone: '', endereco: '', zona: null, latlng: null, origem: null,
-    sub: null, faturas: [], pedidos: [], avaliacao: null,
+    sub: null, faturas: [], pedidos: [], lixo: null, avaliacao: null,
     clientesExtra: [], veiculosExtra: [], rotasExtra: []
   };
   let S = load();
@@ -239,11 +239,17 @@
         <section class="stack"><h2 class="title">Próxima recolha</h2>
           <article class="card rowcard"><div class="stack-xs"><h3 class="title tnum">${esc(nextPickup(e.dias))}</h3><p class="body muted">${esc(e.periodo)} · ${esc(e.nome)}</p></div>${badge('Agendada', 'neutral')}</article></section>
         ${Backend.session && S.codigo ? `<section class="card rowcard"><div class="stack-xs"><span class="label-sm muted">O seu código de recolha</span><span class="mono" style="font-size:20px;letter-spacing:.12em">${esc(S.codigo)}</span><span class="label-sm muted">Mostre ao motorista para confirmar a recolha.</span></div></section>` : ''}
+        ${lixoCard()}
         <section class="grid2"><button class="btn ghost" data-act="falha">${icon('report')} Reportar falha</button><button class="btn ghost" data-act="alertas">${icon('notifications_active')} Alertas</button></section>
         ${S.pedidos.length ? `<section class="stack"><h2 class="title">Pedidos de recolha extra</h2>${S.pedidos.slice(-3).reverse().map(p2 =>
           `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc(p2.data)}</h3><p class="body muted">${esc(p2.nota || 'Recolha extra')}</p></div>${badge('Pedido enviado', 'warn')}</article>`).join('')}</section>` : ''}`;
     }
     return { cls: 'app', html: clienteShell('inicio', main, dock({ act: 'pedido', icon: 'local_shipping', label: 'Solicitar Recolha' }, { act: 'avaliar', icon: 'star', label: 'Avaliar serviço' })) };
+  }
+
+  function lixoCard() {
+    if (S.lixo) return `<section class="card rowcard"><div class="stack-xs"><h2 class="title">Lixo marcado para recolha</h2><p class="body muted">Marcado ${esc(fmtQuando(S.lixo.em))}. O motorista já vê o seu ponto no mapa.</p></div><button class="btn text" data-act="lixo-cancelar">Cancelar</button></section>`;
+    return `<section class="card stack-sm"><h2 class="title">Tem lixo para carregar?</h2><p class="body muted">${S.latlng ? 'Marque e a empresa inclui o seu ponto na rota.' : 'Primeiro marque no mapa onde está o lixo.'}</p><button class="btn" data-act="${S.latlng ? 'lixo-marcar' : 'mapa'}">${icon(S.latlng ? 'delete' : 'pin_drop')} ${S.latlng ? 'Tenho lixo para recolher' : 'Marcar localização'}</button></section>`;
   }
 
   let sortBy = 'preco';
@@ -467,6 +473,20 @@
     });
   }
 
+  async function posicaoAtual() {
+    const cap = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+    if (cap) {
+      const perm = await cap.requestPermissions();
+      if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') throw new Error('recusada');
+      const p = await cap.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 });
+      return [p.coords.latitude, p.coords.longitude];
+    }
+    return new Promise((ok, no) => {
+      if (!navigator.geolocation) return no(new Error('indisponível'));
+      navigator.geolocation.getCurrentPosition(p => ok([p.coords.latitude, p.coords.longitude]), no, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+    });
+  }
+
   /* ============ Empresa de recolha (provedor) ============ */
   const PRO_TABS = [['dashboard', 'Dashboard', '#/provedor/dashboard'], ['clientes', 'Clientes', '#/provedor/clientes'], ['rotas', 'Rotas', '#/provedor/rotas'], ['veiculos', 'Veículos', '#/provedor/veiculos']];
 
@@ -527,22 +547,69 @@
     return { cls: 'app', html: proShell('clientes', main, dock({ act: 'novo-cliente', icon: 'add', label: 'Novo Cliente' })) };
   }
 
-  let rotasModo = 'mapa';
+  let rotasModo = 'mapa', filtroParagens = 'lixo', inicioRota = null, mapaRota = null, aCarregar = false;
   function proRotas() { return Backend.pro ? Backend.pro.rotas : ROTAS_DEMO.concat(S.rotasExtra); }
+  const temPonto = c => c.lat != null && c.lng != null;
+  // ponto igual ao centro da zona = o cliente só escolheu a zona, não marcou a porta
+  const aproximado = c => ZONAS.some(z => Math.abs(z.lat - c.lat) < 1e-6 && Math.abs(z.lng - c.lng) < 1e-6);
+  function paragens() {
+    const hoje = DIAS_CURTOS[new Date().getDay()];
+    const cs = proClientes().map(c => c.id === 'me' ? Object.assign({}, c, { lat: S.latlng && S.latlng[0], lng: S.latlng && S.latlng[1], lixo: !!S.lixo }) : c)
+      .filter(c => !c.recolhido && (c.lixo || (filtroParagens === 'hoje' && c.dias.includes(hoje))));
+    const com = cs.filter(temPonto);
+    const r = Rota.otimizar(com.map(c => [c.lat, c.lng]), inicioRota);
+    return { ordem: r.ordem.map(i => com[i]), km: r.km, sem: cs.filter(c => !temPonto(c)) };
+  }
+  const navUrl = c => 'https://www.google.com/maps/dir/?api=1&destination=' + c.lat + ',' + c.lng + '&travelmode=driving';
+  function paragemCard(c, n) {
+    const tel = String(c.telefone || '').replace(/[^\d+]/g, '');
+    return `<article class="card stack-sm"><div class="row gap-md" style="justify-content:flex-start;align-items:flex-start">${n ? `<span class="pin-n ${c.lixo ? '' : 'agenda'}" aria-label="Paragem ${n}">${n}</span>` : ''}
+      <div class="stack-xs grow" style="min-width:0"><h3 class="title">${esc(c.nome)}</h3><p class="body muted">${esc(c.endereco)}${c.zona ? ' · ' + esc(zonaNome(c.zona)) : ''}</p>
+      ${c.nota ? `<p class="body">${esc(c.nota)}</p>` : ''}<p class="label-sm muted">${c.lixo ? 'Lixo marcado' + (c.desde ? ' · ' + esc(fmtQuando(c.desde)) : '') : 'Dia agendado'}${n && aproximado(c) ? ' · ponto aproximado, confirme por telefone' : ''}</p></div></div>
+      <div class="row" style="justify-content:flex-start;gap:var(--g-sm);flex-wrap:wrap">${n ? `<a class="btn ghost nav-btn" href="${navUrl(c)}" target="_blank" rel="noopener">${icon('navigation')} Navegar</a>` : ''}${tel ? `<a class="btn ghost nav-btn" href="tel:${tel}">${icon('call')} Ligar</a>` : ''}<button class="btn nav-btn" data-act="confirmar-recolha">${icon('task_alt')} Recolher</button></div></article>`;
+  }
   function viewProRotas() {
-    const rs = proRotas(), ativa = rs.find(r => r.ativa) || rs[0];
-    const diagram = ativa ? (() => {
-      const zs = ativa.zonas.map(zonaNome);
-      const parts = zs.map((z, i) => `<div class="stop"><span class="dot ${i === 0 ? '' : i === zs.length - 1 ? 'o' : 'g'}"></span><span class="label-sm">${esc(z)}</span></div>` + (i < zs.length - 1 ? `<div class="line ${i > 0 ? 'off' : ''}"></div>` : '')).join('');
-      return `<section class="card flush" aria-label="Mapa da rota ativa"><div class="card-head"><div class="row"><span class="label-sm c-primary">${esc(ativa.nome)}</span><span class="mono muted">${zs.length} ${zs.length === 1 ? 'zona' : 'zonas'}</span></div><div class="route">${parts}</div></div>
-        <div class="card-foot row"><div class="row gap-md" style="gap:var(--g-sm)">${icon('local_shipping', 'c-primary')}<span class="mono">${esc(ativa.placa || '—')}</span></div><span class="body muted tnum">Saída ${esc(ativa.hora)}</span></div></section>`;
-    })() : '';
-    const main = `<section class="row"><div class="stack-xs"><h1 class="h-md">Rotas em ${CONFIG.cidade}</h1><span class="label-sm muted">${rs.filter(r => r.ativa).length} ativas</span></div>
-      <div class="seg" role="tablist" aria-label="Modo de visualização"><button role="tab" aria-selected="${rotasModo === 'mapa'}" data-act="rmodo" data-v="mapa">${icon('map')}Mapa</button><button role="tab" aria-selected="${rotasModo === 'lista'}" data-act="rmodo" data-v="lista">${icon('list')}Lista</button></div></section>
-      ${rotasModo === 'mapa' ? diagram : ''}
-      <section class="stack"><h2 class="title">Rotas programadas</h2><div class="stack-sm">${rs.map(r => `<article class="card"><header class="row"><h3 class="title">${esc(r.nome)}</h3>${r.ativa ? badge('Ativa') : badge('Pausada', 'neutral')}</header>
+    const rs = proRotas(), p = paragens(), n = p.ordem.length;
+    const tab = (act, v, on, txt) => `<button role="tab" aria-selected="${on}" data-act="${act}" data-v="${v}">${txt}</button>`;
+    const mapa = `<div class="seg" role="tablist" aria-label="Que paragens mostrar">${tab('rfiltro', 'lixo', filtroParagens === 'lixo', 'Com lixo marcado')}${tab('rfiltro', 'hoje', filtroParagens === 'hoje', 'Também os de hoje')}</div>
+      <section class="card flush" aria-label="Mapa das paragens"><div id="map-rota" class="map map-rota map-fallback"><span class="body">A carregar mapa…</span></div>
+        <div class="card-foot row"><span class="body tnum">${n} ${n === 1 ? 'paragem' : 'paragens'}${n > 1 || (n && inicioRota) ? ' · ~' + p.km.toFixed(1) + ' km em linha reta' : ''}</span>
+        <button class="btn text" data-act="atualizar-rota">Atualizar</button></div></section>
+      <button class="btn ghost" data-act="rota-gps">${icon('my_location')} ${inicioRota ? 'Rota a partir da minha posição (atualizar)' : 'Começar da minha posição'}</button>
+      <section class="stack" aria-label="Paragens por ordem"><h2 class="title">Paragens por ordem</h2>
+        ${n ? p.ordem.map((c, i) => paragemCard(c, i + 1)).join('') : `<div class="card empty"><p class="body muted">${filtroParagens === 'lixo' ? 'Nenhum cliente marcou lixo para recolha.' : 'Sem recolhas para hoje.'}</p></div>`}
+        ${p.sem.length ? `<h2 class="title">Sem ponto no mapa</h2>${p.sem.map(c => paragemCard(c, 0)).join('')}` : ''}</section>`;
+    const lista = `<section class="stack"><h2 class="title">Rotas programadas</h2><div class="stack-sm">${rs.map(r => `<article class="card"><header class="row"><h3 class="title">${esc(r.nome)}</h3>${r.ativa ? badge('Ativa') : badge('Pausada', 'neutral')}</header>
         <div class="row"><p class="body muted">${r.zonas.map(zonaNome).join(' + ')} · ${r.dias.join(', ')}</p><span class="mono muted">${esc(r.hora)}</span></div></article>`).join('')}</div></section>`;
+    const main = `<section class="row"><div class="stack-xs"><h1 class="h-md">Rotas em ${CONFIG.cidade}</h1><span class="label-sm muted">${rs.filter(r => r.ativa).length} ativas</span></div>
+      <div class="seg" role="tablist" aria-label="Modo de visualização">${tab('rmodo', 'mapa', rotasModo === 'mapa', icon('map') + 'Mapa')}${tab('rmodo', 'lista', rotasModo === 'lista', icon('list') + 'Rotas')}</div></section>
+      ${rotasModo === 'mapa' ? mapa : lista}`;
     return { cls: 'app', html: proShell('rotas', main, dock({ act: 'nova-rota', icon: 'add_road', label: 'Nova Rota' })) };
+  }
+  function montarMapaRota() {
+    if (mapaRota) { try { mapaRota.remove(); } catch (e) { /* ok */ } mapaRota = null; }
+    if (!document.getElementById('map-rota')) return;
+    loadLeaflet().then(ok => {
+      const box = document.getElementById('map-rota'); if (!box || box._leaflet_id) return;
+      if (!ok) { box.innerHTML = '<span class="body">Mapa indisponível sem ligação. A lista abaixo continua ordenada.</span>'; return; }
+      box.className = 'map map-rota'; box.innerHTML = '';
+      mapaRota = L.map(box);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapaRota);
+      const p = paragens(), linha = inicioRota ? [inicioRota] : [];
+      p.ordem.forEach((c, i) => {
+        linha.push([c.lat, c.lng]);
+        const ic = L.divIcon({ className: '', html: `<span class="pin-n ${c.lixo ? '' : 'agenda'}">${i + 1}</span>`, iconSize: [32, 32], iconAnchor: [16, 16] });
+        L.marker([c.lat, c.lng], { icon: ic, title: c.nome, alt: 'Paragem ' + (i + 1) + ': ' + c.nome }).addTo(mapaRota).bindPopup(`<strong>${esc(c.nome)}</strong><br>${esc(c.endereco)}<br><a href="${navUrl(c)}" target="_blank" rel="noopener">Navegar</a>`);
+      });
+      if (inicioRota) L.circleMarker(inicioRota, { radius: 8, color: '#fff', weight: 3, fillColor: '#00288E', fillOpacity: 1 }).addTo(mapaRota).bindPopup('A sua posição');
+      if (linha.length > 1) L.polyline(linha, { color: '#00288E', weight: 3, opacity: .7, dashArray: '6 6' }).addTo(mapaRota);
+      if (linha.length) mapaRota.fitBounds(linha, { padding: [28, 28], maxZoom: 15 }); else mapaRota.setView([ZONAS[0].lat, ZONAS[0].lng], 13);
+    });
+  }
+  function recarregarPro() {
+    if (!Backend.pro || aCarregar) return Promise.resolve();
+    aCarregar = true;
+    return Backend.loadPro().then(render).catch(() => toast('Não foi possível atualizar')).finally(() => { aCarregar = false; });
   }
 
   function proVeiculos() { return Backend.pro ? Backend.pro.veiculos : VEICULOS_DEMO.concat(S.veiculosExtra); }
@@ -589,10 +656,11 @@
   function render() {
     const v = route();
     $app.className = v.cls; $app.innerHTML = v.html;
+    montarMapaRota();
     document.title = MODE === 'recolhedor' ? 'Recolixo Recolhedor' : MODE === 'cliente' ? 'Recolixo — Recolha de lixo na sua zona' : 'Recolixo — ' + (location.hash.includes('provedor') ? 'Empresa de recolha' : location.hash.includes('cliente') ? 'Cliente' : 'Recolha de lixo na sua zona');
   }
   let keepSheet = false;
-  window.addEventListener('hashchange', () => { if (!keepSheet) closeSheet(); keepSheet = false; render(); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', () => { if (!keepSheet) closeSheet(); keepSheet = false; render(); window.scrollTo(0, 0); if (location.hash.includes('provedor/rotas')) recarregarPro(); });
 
   /* ============ Eventos ============ */
   const ACT = {
@@ -681,7 +749,7 @@
           }
           if (ev.target.closest('#cr-ok') && !busy) {
             busy = true; err(''); root.querySelector('#cr-ok').disabled = true;
-            Backend.confirmarRecolha(cli.codigo, foto).then(() => { closeSheet(); toast('Recolha confirmada'); }).catch(x => { busy = false; root.querySelector('#cr-ok').disabled = false; err(x.message); });
+            Backend.confirmarRecolha(cli.codigo, foto).then(() => { closeSheet(); toast('Recolha confirmada'); recarregarPro(); }).catch(x => { busy = false; root.querySelector('#cr-ok').disabled = false; err(x.message); });
           }
         });
         root.addEventListener('change', ev => {
@@ -735,6 +803,23 @@
         <div class="field"><label for="nv-t">Tipo</label><select class="input" id="nv-t" name="tipo"><option>Camião</option><option>Carrinha</option></select></div>
         <div class="field"><label for="nv-c">Capacidade</label><input class="input" id="nv-c" name="capacidade" required placeholder="3 ton"></div>`, 'Adicionar veículo');
     },
+    rfiltro(el) { filtroParagens = el.dataset.v; render(); },
+    'atualizar-rota'() { if (!Backend.pro) { toast('Dados de demonstração'); return; } recarregarPro().then(() => toast('Paragens atualizadas')); },
+    'rota-gps'() {
+      toast('A obter a sua posição…');
+      posicaoAtual().then(ll => { inicioRota = ll; render(); toast('Rota ordenada a partir da sua posição'); }).catch(() => toast('Não foi possível obter a posição. Ligue o GPS e autorize a localização.'));
+    },
+    'lixo-marcar'() {
+      if (!S.sub) { toast('Subscreva primeiro uma empresa'); return; }
+      const fim = () => { S.lixo = { em: new Date().toISOString(), empresaId: S.sub.empresaId }; save(); render(); toast('Lixo marcado. A empresa já vê o seu ponto.'); };
+      if (!Backend.session) { fim(); return; }
+      Backend.saveProfile().then(() => Backend.pedido(S.sub.empresaId, '')).then(fim).catch(() => toast('Sem ligação: o lixo não ficou marcado. Tente de novo.'));
+    },
+    'lixo-cancelar'() {
+      const fim = () => { S.lixo = null; save(); render(); toast('Marcação cancelada'); };
+      if (!Backend.session) { fim(); return; }
+      Backend.cancelarPedido().then(fim).catch(() => toast('Não foi possível cancelar. Tente de novo.'));
+    },
     'ir-rotas'() { location.hash = '#/provedor/rotas'; },
     rmodo(el) { rotasModo = el.dataset.v; render(); }
   };
@@ -775,6 +860,7 @@
       case 'alertas':
         S.avisoWhats = !!d.whats; S.avisoSms = !!d.sms; save(); closeSheet(); toast('Preferências guardadas'); if (Backend.session) sync(Backend.saveProfile()); break;
       case 'pedido':
+        if (S.sub) S.lixo = { em: new Date().toISOString(), empresaId: S.sub.empresaId };
         S.pedidos.push({ data: new Date().getDate() + ' ' + MESES[new Date().getMonth()], nota: d.nota.trim() }); save(); if (Backend.session && S.sub) sync(Backend.pedido(S.sub.empresaId, d.nota.trim())); closeSheet(); render(); toast('Pedido enviado à empresa'); break;
       case 'cliente':
         S.clientesExtra.push({ id: uid('c'), nome: d.nome.trim(), endereco: d.endereco.trim(), zona: d.zona, dias: empresaById(CONFIG.providerId).dias, valor: empresaById(CONFIG.providerId).preco, pago: false }); save(); closeSheet(); render(); toast('Cliente adicionado'); break;

@@ -58,3 +58,8 @@ As duas partilham `data.js`, `backend.js`, `app.js` e `styles.css`; o modo vem d
 
 ## Mapa de paragens (app do recolhedor → Rotas)
 O cliente toca em "Tenho lixo para recolher"; o ponto marcado aparece no mapa do recolhedor. A ordem das paragens é calculada em `rota.js` (exata até 12 paragens; aproximada acima), em linha reta. "Navegar" abre o Google Maps do telefone (sem chave de API). Confirmar a recolha com o código do cliente fecha a marcação.
+
+## Funções e privacidade
+- **Gestor**: vê clientes, finanças, frota e rotas. **Motorista**: vê apenas as paragens ativas, a frota e as rotas (leitura). A função é escolhida no SuperAdmin ao associar a conta.
+- A morada, o telefone e o ponto exato só são enviados à empresa enquanto a paragem está ativa (lixo marcado, dia agendado ainda por recolher, ou falha por reagendar).
+- Limites: 10 códigos errados em 15 minutos; 5 pedidos por cliente em 24 horas; 60 leituras de QR por minuto (no total).

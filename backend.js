@@ -116,7 +116,7 @@ const Backend = (function () {
   B.loadPro = async function () {
     B.pro = null;
     if (!B.session || !B.user || B.user.is_anonymous) return;
-    const m = await sb.from('empresa_membros').select('empresa_id').eq('user_id', B.user.id);
+    const m = await sb.from('empresa_membros').select('empresa_id,papel').eq('user_id', B.user.id);
     if (m.error || !m.data.length) return;
     const sp = await sb.from('perfis').select('suspenso').eq('id', B.user.id).maybeSingle();
     if (sp.data && sp.data.suspenso) throw new Error('Conta suspensa; contacte o Recolixo');
@@ -125,32 +125,27 @@ const Backend = (function () {
     if (!empresa) return;
     const [f, s, v, r, oc] = await Promise.all([
       sb.from('faturas').select('*').eq('empresa_id', eid),
-      sb.from('subscricoes').select('cliente_id').eq('empresa_id', eid).eq('estado', 'ativa'),
+      sb.from('subscricoes').select('cliente_id').eq('empresa_id', eid).eq('estado', 'ativa'), // vazio para motoristas
       sb.from('veiculos').select('*').eq('empresa_id', eid).order('id'),
       sb.from('rotas').select('*').eq('empresa_id', eid).order('id'),
       sb.from('ocorrencias').select('id,cliente_id,motivo,detalhe,prazo_ate,estado').eq('empresa_id', eid).eq('estado', 'retido').order('id', { ascending: false })
     ]);
     if (f.error) throw f.error; if (s.error) throw s.error;
-    const ids = s.data.map(x => x.cliente_id);
-    const pf = ids.length ? await sb.from('perfis').select('id,nome,endereco,zona_id,lat,lng,telefone').in('id', ids) : { data: [] };
-    const pd = await sb.from('pedidos_recolha').select('cliente_id,nota,criado_em').eq('empresa_id', eid).in('estado', ['enviado', 'aceite']).order('id');
-    if (pd.error) throw pd.error;
-    const inicioDia = new Date(); inicioDia.setHours(0, 0, 0, 0);
-    const rc = await sb.from('recolhas').select('cliente_id').eq('empresa_id', eid).gte('criada_em', inicioDia.toISOString());
+    // A localização exata só vem do servidor enquanto a paragem está ativa
+    const cl = await sb.rpc('empresa_clientes');
+    if (cl.error) throw cl.error;
     const hoje = nowRef();
     const paid = f.data.filter(x => x.estado === 'paga');
-    const clientes = ids.map(id => {
-      const p = (pf.data || []).find(x => x.id === id) || {};
-      const ped = (pd.data || []).filter(x => x.cliente_id === id);
-      return { id, lat: p.lat, lng: p.lng, telefone: p.telefone || '', lixo: ped.length > 0, desde: ped.length ? ped[0].criado_em : null,
-        nota: ped.map(x => x.nota).filter(Boolean).join(' · '), recolhido: (rc.data || []).some(x => x.cliente_id === id), nome: p.nome || 'Cliente Recolixo', endereco: p.endereco || 'Sem morada', zona: p.zona_id || '', dias: empresa.dias, valor: empresa.preco,
-        pago: f.data.some(x => x.cliente_id === id && x.estado === 'paga' && x.ref === hoje) };
-    });
+    const clientes = (cl.data || []).map(c => ({ id: c.id, nome: c.nome, zona: c.zona_id || '', lat: c.lat, lng: c.lng, telefone: c.telefone || '',
+      endereco: c.ativo ? (c.endereco || 'Sem morada') : 'Morada visível no dia da recolha', lixo: c.lixo, falha: c.falha, agendado: c.agendado,
+      desde: c.desde, nota: c.nota || '', recolhido: c.recolhido, dias: empresa.dias, valor: empresa.preco,
+      pago: f.data.some(x => x.cliente_id === c.id && x.estado === 'paga' && x.ref === hoje) }));
     const sum = k => paid.reduce((a, x) => a + x[k], 0);
     B.pro = {
+      papel: m.data[0].papel || 'gestor',
       empresa: { id: eid, nome: empresa.nome, dias: empresa.dias, periodo: empresa.periodo, preco: empresa.preco, avaliacao: Number(empresa.avaliacao), comissao: empresa.comissao == null ? null : Number(empresa.comissao) },
       clientes, fin: { bruto: sum('valor'), comissao: sum('comissao'), repasse: sum('repasse'), pagos: paid.length },
-      avisos: (oc.data || []).map(x => ({ id: x.id, cliente: (pf.data || []).find(p => p.id === x.cliente_id), motivo: x.motivo, prazo: x.prazo_ate })),
+      avisos: (oc.data || []).map(x => ({ id: x.id, cliente: clientes.find(c => c.id === x.cliente_id), motivo: x.motivo, prazo: x.prazo_ate })),
       veiculos: (v.data || []).map(x => ({ id: x.id, placa: x.placa, tipo: x.tipo, capacidade: x.capacidade, status: x.estado })),
       rotas: (r.data || []).map(x => ({ id: x.id, nome: x.nome, zonas: x.zonas, dias: x.dias, hora: String(x.hora).slice(0, 5), placa: x.placa, ativa: x.ativa }))
     };
@@ -160,6 +155,7 @@ const Backend = (function () {
   B.verificarCodigo = async function (codigo) {
     const r = await sb.rpc('verificar_codigo', { p_codigo: codigo });
     if (r.error) throw new Error(r.error.message);
+    if (r.data && r.data.erro) throw new Error(r.data.erro);
     return r.data;
   };
   B.confirmarRecolha = async function (codigo, blob) {
@@ -171,6 +167,7 @@ const Backend = (function () {
     }
     const r = await sb.rpc('confirmar_recolha', { p_codigo: codigo, p_foto: path });
     if (r.error) throw new Error(r.error.message);
+    if (r.data && r.data.erro) throw new Error(r.data.erro);
     return r.data;
   };
 

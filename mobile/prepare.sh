@@ -13,6 +13,6 @@ esac
 # Dentro da app não há manifest nem service worker a usar
 sed -i '/rel="manifest"/d' www/index.html
 cat > capacitor.config.json <<JSON
-{ "appId": "$ID", "appName": "$NAME", "webDir": "www", "backgroundColor": "#FBF8FF" }
+{ "appId": "$ID", "appName": "$NAME", "webDir": "www", "backgroundColor": "#EFE9DF" }
 JSON
 echo "ok: $APP ($ID)"

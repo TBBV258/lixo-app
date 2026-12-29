@@ -1,8 +1,9 @@
-/* Recolixo — Civic Ops design system (tokens do ficheiro lixoapp_design_system.md) */
+/* Recolixo — estilo das apps, com a paleta e os tipos da landing (index.html) */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block');
 
 :root {
+  color-scheme: only light; /* sempre claro, como a landing */
   /* Paleta da landing (index.html): papel, tinta e verde */
   --primary: #0B7A3A; --on-primary: #FFFFFF;
   --primary-container: #0B7A3A; --on-primary-container: #FFFFFF;
@@ -27,20 +28,6 @@
   --t-enter: 220ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --primary: #43D17E; --on-primary: #07100B;
-    --secondary: #43D17E; --on-secondary: #07100B;
-    --secondary-container: #17402A; --on-secondary-container: #B9F2CD;
-    --tertiary: #F0B49A; --tertiary-container: #4A2410; --on-tertiary-container: #F3DCCB;
-    --error: #FF9B7A; --error-container: #5C1B08; --on-error-container: #F5D9CF;
-    --background: #07100B; --surface: #07100B; --surface-dim: #050B07;
-    --surface-lowest: #0F1A13; --surface-low: #0B1610; --surface-container: #13201A;
-    --surface-high: #1A2A21; --surface-highest: #22332A;
-    --on-surface: #E9E6DD; --on-surface-variant: #B9C2B9;
-    --outline: #7D8A80; --outline-variant: #2A3A30;
-  }
-}
 
 * { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; }
@@ -280,8 +267,8 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 
 /* mapa das paragens */
 .map.map-rota { height: 320px; border: 0; border-radius: 0; position: relative; z-index: 0; }
-.pin-n { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: #00288E; color: #fff; border: 2px solid #fff; font: 700 13px/1 var(--font-body); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
-.pin-n.agenda { background: #fff; color: #00288E; border-color: #00288E; }
+.pin-n { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: #0B7A3A; color: #fff; border: 2px solid #fff; font: 700 13px/1 var(--font-body); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.pin-n.agenda { background: #fff; color: #0B7A3A; border-color: #0B7A3A; }
 .btn.nav-btn { width: auto; flex: 1 1 96px; min-height: 44px; text-decoration: none; }
 
 /* Alertas do Provedor (lixo por recolher) */

@@ -112,6 +112,17 @@
   /* ============ Arranque, login do cliente (SMS) e da empresa ============ */
   let booted = false;
   const login = { step: 'tel', tel: '', erro: '', busy: false, reenvio: 0 };
+  function reenvioTxt() { const f = Math.ceil((login.reenvio - Date.now()) / 1000); return f > 0 ? 'Reenviar em ' + f + ' s' : 'Reenviar código'; }
+  // Conta 60 s mexendo só no botão, para não apagar o código que a pessoa está a escrever
+  let reenvioTimer = null;
+  function esperarReenvio() {
+    login.reenvio = Date.now() + 60000; clearInterval(reenvioTimer);
+    reenvioTimer = setInterval(() => {
+      const b = document.querySelector('[data-act="sms-reenviar"]'), fim = Date.now() >= login.reenvio;
+      if (b) { b.textContent = reenvioTxt(); b.disabled = !fim; }
+      if (fim) clearInterval(reenvioTimer);
+    }, 1000);
+  }
   const OUTRA = { cliente: ['recolhedor.html', 'É uma empresa de recolha? Abra a App Recolhedor'], recolhedor: ['./', 'É cliente? Abra a App Cliente'] };
   const outraApp = () => OUTRA[MODE] ? `<a class="label-sm c-primary" href="${OUTRA[MODE][0]}">${OUTRA[MODE][1]}</a>` : '';
   const brand = (sub) => `<div class="brand"><div class="avatar lg">${icon('recycling', '')}</div><div><span class="title">Recolixo</span><span class="label-sm muted">${sub}</span></div></div>`;
@@ -121,13 +132,13 @@
     return { cls: 'app', html: `<div class="view" style="padding:var(--section) var(--margin);gap:var(--section);justify-content:space-between">
       <header class="row">${brand('Maputo · Moçambique')}${S.origem === 'QR' ? badge('Via QR Code') : ''}</header>
       <main class="stack" style="gap:var(--section);margin:auto 0">
-        <section class="stack-sm"><h1 class="display">${tel ? 'Entre com o seu telemóvel' : 'Introduza o código'}</h1>
+        <section class="stack-sm"><h1 class="display">${tel ? 'Entre com o seu <em>telemóvel</em>' : 'Introduza o <em>código</em>'}</h1>
           <p class="body-lg muted">${tel ? 'Enviamos um código por SMS para confirmar o seu número.' : 'Enviámos um código por SMS para +258 ' + esc(login.tel) + '.'}</p></section>
         ${tel ? `<form class="stack" data-form="sms-send"><div class="field"><label for="sm-t">Número de telemóvel</label><input class="input mono" id="sm-t" name="tel" inputmode="numeric" autocomplete="tel-national" placeholder="84 123 4567" maxlength="11" value="${esc(login.tel)}" required></div>
           <span class="err label-sm" style="color:var(--error)" ${login.erro ? '' : 'hidden'}>${esc(login.erro)}</span><button class="btn" type="submit" ${login.busy ? 'disabled' : ''}>${login.busy ? 'A enviar…' : 'Enviar código'}</button></form>`
         : `<form class="stack" data-form="sms-verify"><div class="field"><label for="sm-c">Código de 6 dígitos</label><input class="input mono" id="sm-c" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" required></div>
           <span class="err label-sm" style="color:var(--error)" ${login.erro ? '' : 'hidden'}>${esc(login.erro)}</span><button class="btn" type="submit" ${login.busy ? 'disabled' : ''}>${login.busy ? 'A confirmar…' : 'Confirmar'}</button>
-          <button class="btn ghost" type="button" data-act="sms-reenviar" ${login.reenvio > Date.now() ? 'disabled' : ''}>${login.reenvio > Date.now() ? 'Reenviar em ' + Math.ceil((login.reenvio - Date.now()) / 1000) + ' s' : 'Reenviar código'}</button>
+          <button class="btn ghost" type="button" data-act="sms-reenviar" ${login.reenvio > Date.now() ? 'disabled' : ''}>${reenvioTxt()}</button>
           <button class="btn ghost" type="button" data-act="sms-voltar">Mudar o número</button></form>`}
         ${CONFIG.smsObrigatorio ? '' : `<button class="btn ghost" data-act="sms-skip">Continuar sem código (modo de demonstração)</button>`}
       </main><footer class="row divider">${outraApp()}</footer></div>` };
@@ -136,7 +147,7 @@
     return { cls: 'app', html: `<div class="view" style="padding:var(--section) var(--margin);gap:var(--section);justify-content:space-between">
       <header class="row">${brand('App Recolhedor')}</header>
       <main class="stack" style="gap:var(--section);margin:auto 0">
-        <section class="stack-sm"><h1 class="display">Entre na conta da empresa</h1><p class="body-lg muted">Para administradores e motoristas de empresas de recolha aprovadas pelo Recolixo.</p></section>
+        <section class="stack-sm"><h1 class="display">Entre na conta da <em>empresa</em></h1><p class="body-lg muted">Para administradores e motoristas de empresas de recolha aprovadas pelo Recolixo.</p></section>
         <form class="stack" data-form="pro-login"><div class="field"><label for="pl-e">Email</label><input class="input" id="pl-e" name="email" type="email" required autocomplete="username"></div>
         <div class="field"><label for="pl-p">Palavra-passe</label><input class="input" id="pl-p" name="password" type="password" required autocomplete="current-password"></div>
         <span class="err label-sm" id="pl-err" style="color:var(--error)" hidden></span><button class="btn" type="submit">Entrar</button></form>
@@ -588,7 +599,7 @@
     const week = 'Repasse de ' + new Date().toLocaleDateString('pt-MZ', { month: 'long', year: 'numeric', timeZone: 'Africa/Maputo' });
     const demoBanner = Backend.pro ? '' : `<div class="note">${icon('info')}<div class="stack-sm"><p class="label-sm">Dados de demonstração.${Backend.ready() ? ' Entre com a conta da sua empresa para ver clientes e repasses reais.' : ''}</p>${Backend.ready() ? '<button class="btn ghost" data-act="pro-login">Entrar com conta da empresa</button>' : ''}</div></div>`;
     const avisos = Backend.pro && Backend.pro.avisos && Backend.pro.avisos.length ? `<section class="stack"><h2 class="title">Falhas reportadas por clientes</h2>${Backend.pro.avisos.map(a => `<article class="card rowcard"><div class="stack-xs"><h3 class="title">${esc((a.cliente && a.cliente.nome) || 'Cliente')}</h3><p class="body muted">${esc(MOTIVOS[a.motivo] || 'Falha')} · reagendar até ${esc(new Date(a.prazo).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</p></div>${badge('Reagendar', 'warn')}</article>`).join('')}<p class="label-sm muted">Recolha o quanto antes e confirme com o código do cliente. Enquanto isso o repasse deste cliente fica retido.</p></section>` : '';
-    const main = demoBanner + avisos + `<section class="stack"><div class="row"><h1 class="h-md">Resumo de hoje</h1><span class="label-sm muted">${[...new Set(cs.map(c => zonaNome(c.zona)))].slice(0, 2).join(' · ')}</span></div>
+    const main = demoBanner + avisos + `<section class="stack"><div class="row"><h1 class="h-md">Resumo de <em>hoje</em></h1><span class="label-sm muted">${[...new Set(cs.map(c => zonaNome(c.zona)))].slice(0, 2).join(' · ')}</span></div>
       <div class="grid2">${kpi('Condomínios', 'apartment', cs.length)}${kpi('Repasse líquido', 'account_balance_wallet', money(fin.repasse), 'c-secondary')}
         ${kpi('Comissão (' + Math.round(pctDe(e) * 1000) / 10 + '%)', 'percent', money(fin.comissao))}${kpi('Avaliação', 'star', e.avaliacao.toFixed(1), 'c-tertiary')}</div></section>
       <section class="card rowcard"><div class="stack-xs"><h2 class="title">Confirmar recolha</h2><p class="body muted">Peça o código ao cliente e tire uma foto dos contentores.</p></div><button class="btn" data-act="confirmar-recolha">${icon('task_alt')} Confirmar</button></section>
@@ -644,7 +655,7 @@
         ${p.sem.length ? `<h2 class="title">Sem ponto no mapa</h2>${p.sem.map(c => paragemCard(c, 0)).join('')}` : ''}</section>`;
     const lista = `<section class="stack"><h2 class="title">Rotas programadas</h2><div class="stack-sm">${rs.map(r => `<article class="card"><header class="row"><h3 class="title">${esc(r.nome)}</h3>${r.ativa ? badge('Ativa') : badge('Pausada', 'neutral')}</header>
         <div class="row"><p class="body muted">${r.zonas.map(zonaNome).join(' + ')} · ${r.dias.join(', ')}</p><span class="mono muted">${esc(r.hora)}</span></div></article>`).join('')}</div></section>`;
-    const main = `<section class="row"><div class="stack-xs"><h1 class="h-md">Rotas em ${CONFIG.cidade}</h1><span class="label-sm muted">${rs.filter(r => r.ativa).length} ${rs.filter(r => r.ativa).length === 1 ? 'rota ativa' : 'rotas ativas'}</span></div>
+    const main = `<section class="row"><div class="stack-xs"><h1 class="h-md">Rotas em <em>${CONFIG.cidade}</em></h1><span class="label-sm muted">${rs.filter(r => r.ativa).length} ${rs.filter(r => r.ativa).length === 1 ? 'rota ativa' : 'rotas ativas'}</span></div>
       <div class="seg" role="tablist" aria-label="Modo de visualização">${tab('rmodo', 'mapa', rotasModo === 'mapa', icon('map') + 'Mapa')}${tab('rmodo', 'lista', rotasModo === 'lista', icon('list') + 'Rotas')}</div></section>
       ${rotasModo === 'mapa' ? mapa : lista}`;
     return { cls: 'app', html: proShell('rotas', main, motorista() ? '' : dock({ act: 'nova-rota', icon: 'add_road', label: 'Nova Rota' })) };
@@ -664,8 +675,8 @@
         const ic = L.divIcon({ className: '', html: `<span class="pin-n ${c.lixo ? '' : 'agenda'}">${i + 1}</span>`, iconSize: [32, 32], iconAnchor: [16, 16] });
         L.marker([c.lat, c.lng], { icon: ic, title: c.nome, alt: 'Paragem ' + (i + 1) + ': ' + c.nome }).addTo(mapaRota).bindPopup(`<strong>${esc(c.nome)}</strong><br>${esc(c.endereco)}<br><a href="${navUrl(c)}" target="_blank" rel="noopener">Navegar</a>`);
       });
-      if (inicioRota) L.circleMarker(inicioRota, { radius: 8, color: '#fff', weight: 3, fillColor: '#00288E', fillOpacity: 1 }).addTo(mapaRota).bindPopup('A sua posição');
-      if (linha.length > 1) L.polyline(linha, { color: '#00288E', weight: 3, opacity: .7, dashArray: '6 6' }).addTo(mapaRota);
+      if (inicioRota) L.circleMarker(inicioRota, { radius: 8, color: '#fff', weight: 3, fillColor: '#0B7A3A', fillOpacity: 1 }).addTo(mapaRota).bindPopup('A sua posição');
+      if (linha.length > 1) L.polyline(linha, { color: '#0B7A3A', weight: 3, opacity: .7, dashArray: '6 6' }).addTo(mapaRota);
       if (linha.length) mapaRota.fitBounds(linha, { padding: [28, 28], maxZoom: 15 }); else mapaRota.setView([ZONAS[0].lat, ZONAS[0].lng], 13);
     });
   }
@@ -840,8 +851,7 @@
     'sms-skip'() { S.loginSkip = true; save(); Backend.skipSms().catch(() => {}).then(() => { render(); }); render(); },
     'sms-voltar'() { login.step = 'tel'; login.erro = ''; render(); },
     'sms-reenviar'() {
-      login.reenvio = Date.now() + 60000; login.erro = ''; render();
-      setTimeout(render, 60000);
+      esperarReenvio(); login.erro = ''; render();
       Backend.smsSend(login.tel).catch(x => { login.erro = x.message; render(); });
     },
     'pro-login'() {
@@ -942,7 +952,7 @@
         const tel = d.tel.replace(/\D/g, '');
         if (!/^8[2-7]\d{7}$/.test(tel)) { login.tel = d.tel; login.erro = 'Número inválido. Use 9 dígitos, por exemplo 84 123 4567.'; render(); return; }
         login.tel = tel; login.erro = ''; login.busy = true; render();
-        Backend.smsSend(tel).then(() => { login.busy = false; login.step = 'code'; render(); })
+        Backend.smsSend(tel).then(() => { login.busy = false; login.step = 'code'; esperarReenvio(); render(); })
           .catch(x => { login.busy = false; login.erro = /provider|sms|phone/i.test(x.message) ? 'O envio de SMS ainda não está activo. Use "Continuar sem código" por agora.' : x.message; render(); });
         break;
       }
